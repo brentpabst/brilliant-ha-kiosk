@@ -101,6 +101,7 @@ Window {
     }
 
     Component.onCompleted: {
+        Theme.configure(Ha.readFile("/etc/ha-kiosk/kiosk.env"), function(url) { return Ha.readUrl(url); });
         Theme.u = Math.max(1, Math.min(width, height) / 360);
         var m = /^\s*LAYOUT_DASHBOARD\s*=\s*"?([A-Za-z0-9_-]+)/m.exec(Ha.readFile("/etc/ha-kiosk/kiosk.env"));
         layoutDashboard = m ? m[1] : "";
@@ -237,7 +238,7 @@ Window {
         id: tabs
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: win.tabLabels ? 62 * Theme.u + Theme.grow(11) : 52 * Theme.u
-        color: "#121418"
+        color: Theme.nav
         Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.border }
         Row {
             anchors.fill: parent
@@ -246,13 +247,18 @@ Window {
                 Item {
                     width: tabs.width / Math.max(1, win.allPages.length); height: tabs.height
                     readonly property bool sel: index === win.current
+                    Rectangle {
+                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
+                        width: 48 * Theme.u; height: 3 * Theme.u; radius: height / 2
+                        color: Theme.navSelected; visible: Theme.custom && parent.sel
+                    }
                     Column {
                         anchors.centerIn: parent; spacing: 2 * Theme.u
                         Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 26; name: modelData.icon
-                               color: parent.parent.sel ? Theme.amber : Theme.textDim }
+                               color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                         Label { anchors.horizontalCenter: parent.horizontalCenter; size: 11; text: modelData.title; visible: win.tabLabels
                                 width: Math.min(implicitWidth, tabs.width / Math.max(1, win.allPages.length) - 4 * Theme.u)
-                                color: parent.parent.sel ? Theme.amber : Theme.textDim }
+                                color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                     }
                     MouseArea { anchors.fill: parent; onClicked: win.current = index }
                 }

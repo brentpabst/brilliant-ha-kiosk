@@ -8,11 +8,13 @@ Item {
     property string weatherEntity: ""
     property string insideEntity: ""
     property var w: null
+    property var sun: null
     property var inside: null
     property var forecast: []
     property var hourly: []
     readonly property string note: WeatherNote.note(hourly, w ? w.state : "", 12)
     property date now: new Date()
+    readonly property bool heroForeground: Theme.custom && !Theme.lineWeatherArt && stockSky.mode !== "off"
     height: col.height
 
     readonly property var condIcon: ({
@@ -30,6 +32,7 @@ Item {
     function refresh() {
         w = Ha.get(weatherEntity);
         inside = Ha.get(insideEntity);
+        sun = Ha.get("sun.sun");
     }
     function loadForecast() {
         if (!weatherEntity) return;
@@ -38,7 +41,7 @@ Item {
     }
     Connections {
         target: Ha
-        function onEntityUpdated(id) { if (id === hero.weatherEntity || id === hero.insideEntity) hero.refresh(); }
+        function onEntityUpdated(id) { if (id === hero.weatherEntity || id === hero.insideEntity || id === "sun.sun") hero.refresh(); }
         function onStatesLoaded() { hero.refresh(); hero.loadForecast(); }
     }
     Timer { interval: 1000; running: true; repeat: true; onTriggered: hero.now = new Date() }
@@ -52,18 +55,39 @@ Item {
 
         Item {
             width: parent.width
-            height: clock.height + date.height + (alarmRow.visible ? alarmRow.height + 4 * Theme.u : 0)
+            height: clock.height + date.height + (Theme.custom && Theme.lineWeatherArt ? 22 * Theme.u : 0) + (alarmRow.visible ? alarmRow.height + 4 * Theme.u : 0)
                     + (lockRow.visible ? lockRow.height + 4 * Theme.u : 0)
             // BETA: animated sky behind the clock and current weather (WEATHER_FX in kiosk.env).
             Sky {
+                id: stockSky
+                semanticHero: Theme.custom && !Theme.lineWeatherArt
+                suppressed: Theme.lineWeatherArt
                 anchors { fill: parent; margins: -10 * Theme.u }
                 z: -1
                 condition: hero.w ? hero.w.state : ""
-                running: hero.visible
+                running: hero.visible && !suppressed
                 onTapped: Panel.showWeather()
             }
-            Label { id: clock; size: 64; font.weight: Font.Light; text: Qt.formatTime(hero.now, "h:mm AP").replace(/\s*[AP]M$/i, "") }
-            Label { id: date; anchors.top: clock.bottom; size: 16; color: Theme.textDim; text: Qt.formatDate(hero.now, "dddd, MMMM d") }
+            Rectangle {
+                anchors.fill: parent; radius: Theme.radius; color: Theme.card; border.color: Theme.border
+                visible: Theme.lineWeatherArt; z: -2
+            }
+            Loader {
+                id: lineArt
+                active: Theme.lineWeatherArt
+                anchors { top: parent.top; bottom: parent.bottom; right: parent.right; rightMargin: 26 * Theme.u }
+                width: parent.width * 0.62
+                z: -1
+                sourceComponent: AmbientWeather {
+                    effectMode: stockSky.mode
+                    condition: hero.w ? hero.w.state : ""
+                    night: condition === "clear-night" || (!!hero.sun && hero.sun.attributes.elevation < -6)
+                    running: hero.visible
+                }
+            }
+            MouseArea { anchors.fill: parent; visible: Theme.lineWeatherArt; onClicked: Panel.showWeather() }
+            Label { id: clock; x: Theme.lineWeatherArt ? Theme.pad : 0; y: Theme.lineWeatherArt ? 8 * Theme.u : 0; size: Theme.lineWeatherArt ? 53 : 64; font.family: Theme.lineWeatherArt ? Theme.displayFont : Theme.font; font.weight: Theme.lineWeatherArt ? Font.Normal : Font.Light; color: hero.heroForeground ? Theme.heroText : Theme.text; text: Qt.formatTime(hero.now, "h:mm AP").replace(/\s*[AP]M$/i, "") }
+            Label { id: date; x: Theme.lineWeatherArt ? Theme.pad : 0; anchors.top: clock.bottom; size: Theme.lineWeatherArt ? 15 : 16; color: hero.heroForeground ? Theme.heroMuted : Theme.textDim; text: Qt.formatDate(hero.now, "dddd, MMMM d") }
             // Ring Alarm mode from Brilliant's own Ring integration (read-only).
             Row {
                 id: alarmRow
@@ -71,7 +95,7 @@ Item {
                 readonly property string st: a ? a.state : ""
                 readonly property color tint: st.indexOf("alarm") >= 0 ? Theme.red
                                               : (st.indexOf("armed") === 0 ? Theme.amber : Theme.green)
-                anchors { top: date.bottom; topMargin: 4 * Theme.u }
+                anchors { top: date.bottom; topMargin: 4 * Theme.u; left: parent.left; leftMargin: Theme.lineWeatherArt ? Theme.pad : 0 }
                 visible: !!a && st !== "unknown"
                 spacing: 6 * Theme.u
                 width: visible ? implicitWidth : 0
@@ -90,7 +114,7 @@ Item {
             // Door locks from Brilliant's Schlage integration.
             Row {
                 id: lockRow
-                anchors { top: alarmRow.visible ? alarmRow.bottom : date.bottom; topMargin: 4 * Theme.u; left: parent.left }
+                anchors { top: alarmRow.visible ? alarmRow.bottom : date.bottom; topMargin: 4 * Theme.u; left: parent.left; leftMargin: Theme.lineWeatherArt ? Theme.pad : 0 }
                 visible: Panel.locks.length > 0
                 spacing: 14 * Theme.u
                 Repeater {
@@ -123,17 +147,17 @@ Item {
                 }
             }
             Column {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: Theme.lineWeatherArt ? Theme.pad : 0; verticalCenter: parent.verticalCenter }
                 spacing: 2 * Theme.u
                 Row {
                     anchors.right: parent.right; spacing: 6 * Theme.u
-                    Icon { size: 34; color: Theme.amber; name: hero.w ? (hero.condIcon[hero.w.state] || "weather-cloudy") : "weather-cloudy"; anchors.verticalCenter: parent.verticalCenter }
-                    Label { size: 30; font.weight: Font.Light; text: hero.w ? Math.round(hero.w.attributes.temperature) + "°" : "--" }
+                    Icon { visible: !Theme.lineWeatherArt || !lineArt.item || !lineArt.item.visible || !lineArt.item.artReady; size: 34; color: Theme.lineWeatherArt ? Theme.blue : Theme.amber; name: hero.w ? (hero.condIcon[hero.w.state] || "weather-cloudy") : "weather-cloudy"; anchors.verticalCenter: parent.verticalCenter }
+                    Label { size: Theme.lineWeatherArt ? 32 : 30; font.family: Theme.lineWeatherArt ? Theme.displayFont : Theme.font; font.weight: Theme.lineWeatherArt ? Font.Normal : Font.Light; color: hero.heroForeground ? Theme.heroText : Theme.text; text: hero.w ? Math.round(hero.w.attributes.temperature) + "°" : "--" }
                 }
-                Label { anchors.right: parent.right; size: 12; color: Theme.textDim; text: hero.w ? hero.cond(hero.w.state) : "" }
-                Label { anchors.right: parent.right; size: 12; color: Theme.textDim
+                Label { anchors.right: parent.right; size: 12; color: hero.heroForeground ? Theme.heroMuted : Theme.textDim; text: hero.w ? hero.cond(hero.w.state) : "" }
+                Label { anchors.right: parent.right; size: 12; color: hero.heroForeground ? Theme.heroMuted : Theme.textDim
                         text: hero.inside ? "Inside " + Math.round(parseFloat(hero.inside.state)) + "°" : "" }
-                Label { anchors.right: parent.right; size: 12; color: Theme.text; visible: hero.note !== ""; text: hero.note }
+                Label { anchors.right: parent.right; size: 12; color: hero.heroForeground ? Theme.heroText : Theme.text; visible: hero.note !== ""; text: hero.note }
             }
         }
 

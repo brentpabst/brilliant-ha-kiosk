@@ -136,6 +136,8 @@ KNOWN_KEYS = frozenset(
         "TEXT_SCALE",
         "TAB_LABELS",
         "CLOCK_WEIGHT",
+        "KIOSK_THEME",
+        "KIOSK_THEME_MODE",
     ]
 )
 _GESTURE_KEY_RE = re.compile(r"^GESTURE_[23]_(TAP|SWIPE_(LEFT|RIGHT|UP|DOWN))$")

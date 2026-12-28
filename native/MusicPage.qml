@@ -211,10 +211,10 @@ Flickable {
                         Row {
                             anchors.centerIn: parent; spacing: 5 * Theme.u
                             Rectangle { width: 7 * Theme.u; height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter
-                                        color: parent.parent.isSel ? Theme.bg : Theme.green
+                                        color: parent.parent.isSel ? Theme.onAccent : Theme.green
                                         visible: chipState.playing }
                             Label { id: chipLabel; size: 13; font.weight: Font.DemiBold; text: modelData.name
-                                    color: parent.parent.isSel ? Theme.bg : Theme.text }
+                                    color: parent.parent.isSel ? Theme.onAccent : Theme.text }
                         }
                         QtObject { id: chipState; property bool playing: false }
                         Connections { target: Ha
@@ -237,7 +237,7 @@ Flickable {
                 spacing: 12 * Theme.u
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(parent.width, 220 * Theme.u); height: width; radius: 14 * Theme.u
+                    width: Math.min(parent.width, 220 * Theme.u); height: width; radius: Theme.custom ? Theme.controlRadius : 14 * Theme.u
                     color: Theme.track; clip: true
                     Image {
                         anchors.fill: parent; asynchronous: true; fillMode: Image.PreserveAspectCrop
@@ -346,7 +346,7 @@ Flickable {
                         color: isSel ? Theme.blue : Theme.card
                         border.color: isSel ? Theme.blue : Theme.border
                         Label { id: srcLabel; anchors.centerIn: parent; size: 13; font.weight: Font.DemiBold; text: modelData
-                                color: parent.isSel ? Theme.bg : Theme.text }
+                                color: parent.isSel ? Theme.onAccent : Theme.text }
                         MouseArea { anchors.fill: parent; onClicked: if (!Panel.multi) Ha.callService("media_player", "select_source", { source: modelData }, page.entity) }
                     }
                 }
@@ -365,7 +365,7 @@ Flickable {
                     visible: modelData.entity !== page.entity
                     readonly property bool inGroup: page.members.indexOf(modelData.entity) >= 0
                     readonly property bool offline: (page.roomTick, page.isOffline(modelData.entity))
-                    height: 40 * Theme.u; width: (parent.width - 8 * Theme.u) / 2; radius: 12 * Theme.u
+                    height: 40 * Theme.u; width: (parent.width - 8 * Theme.u) / 2; radius: Theme.custom ? Theme.controlRadius : 12 * Theme.u
                     color: inGroup ? Theme.blueSoft : Theme.card; border.color: inGroup ? Theme.blue : Theme.border
                     Row {
                         anchors { left: parent.left; leftMargin: 12 * Theme.u; verticalCenter: parent.verticalCenter }
@@ -395,7 +395,7 @@ Flickable {
                 Repeater {
                 model: modelData.items
                 Rectangle {
-                    width: (parent.width - 16 * Theme.u) / 3; height: width + 34 * Theme.u; radius: 12 * Theme.u
+                    width: (parent.width - 16 * Theme.u) / 3; height: width + 34 * Theme.u; radius: Theme.custom ? Theme.controlRadius : 12 * Theme.u
                     readonly property bool picked: page.playingId !== "" && modelData.media_content_id === page.playingId
                     color: fm.pressed ? Theme.cardPressed : (picked ? Theme.onTint : Theme.card)
                     border.color: picked ? Theme.amber : Theme.border; border.width: picked ? 2 * Theme.u : 1; clip: true

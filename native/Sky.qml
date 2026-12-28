@@ -12,6 +12,8 @@ Item {
     property string condition: ""
     property bool running: true           // pause motion when off-screen
     property real radius: Theme.radius
+    property bool suppressed: false
+    property bool semanticHero: false
     property string phaseOverride: ""     // weather page preview of another hour: day | night | dawn | dusk
     property real fxSize: 1               // particle/sprite scale (bigger on the weather page)
     property bool touchable: true         // finger blows particles; a tap emits tapped()
@@ -20,7 +22,7 @@ Item {
         var m = /^\s*WEATHER_FX\s*=\s*"?(off|sky|full)/mi.exec(Ha.readFile("/etc/ha-kiosk/kiosk.env"));
         return m ? m[1].toLowerCase() : "sky";
     }
-    visible: mode !== "off"
+    visible: !suppressed && mode !== "off"
 
     // Sun phase from sun.sun: night below -6°, dawn/dusk within ±6°, else day.
     property var sun: Ha.get("sun.sun")
@@ -53,7 +55,7 @@ Item {
         if (c === "fog") return "fog";
         return "cloud";                   // cloudy, partlycloudy, windy, unknown
     }
-    readonly property var colors: (palettes[group(condition)] || palettes.cloud)[phase === "day" && condition === "clear-night" ? "night" : phase]
+    readonly property var colors: semanticHero && Theme.custom ? [Theme.hero, Theme.heroLine] : (palettes[group(condition)] || palettes.cloud)[phase === "day" && condition === "clear-night" ? "night" : phase]
 
     // 'base' shows the current sky; 'fade' brings the next one in over 3 s, then hands it over.
     onColorsChanged: { fade.topColor = colors[0]; fade.bottomColor = colors[1]; fadeIn.restart(); }
@@ -89,7 +91,8 @@ Item {
         id: fxLoader
         anchors { fill: parent; leftMargin: sky.radius / 2; rightMargin: sky.radius / 2 }
         z: 2
-        active: sky.mode === "full"
+        opacity: sky.semanticHero && Theme.custom ? 0.25 : 1
+        active: sky.mode === "full" && !sky.suppressed
         source: "WeatherFx.qml"
         onLoaded: {
             item.condition = Qt.binding(function () { return sky.condition; });

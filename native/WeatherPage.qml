@@ -101,6 +101,7 @@ Rectangle {
     Sky {
         anchors.fill: parent
         radius: 0
+        semanticHero: Theme.custom
         fxSize: 1.8
         touchable: false
         condition: wp.h ? wp.h.condition : (wp.w ? wp.w.state : "")
@@ -148,17 +149,17 @@ Rectangle {
                 Column {
                     id: nowCol
                     spacing: 2 * Theme.u
-                    Label { size: 15; color: Theme.textDim
+                    Label { size: 15; color: Theme.custom ? Theme.heroMuted : Theme.textDim
                             text: wp.h ? WeatherNote.hourText(new Date(wp.h.datetime)) + " forecast" : "Now" }
                     Row {
                         spacing: 10 * Theme.u
-                        Icon { size: 46; color: Theme.amber; anchors.verticalCenter: parent.verticalCenter
+                        Icon { size: 46; color: Theme.weatherIcon; anchors.verticalCenter: parent.verticalCenter
                                name: wp.condIcon[wp.h ? wp.h.condition : (wp.w ? wp.w.state : "")] || "weather-cloudy" }
-                        Label { size: 64; font.weight: Font.Light
+                        Label { size: 64; color: Theme.custom ? Theme.heroText : Theme.text; font.weight: Font.Light
                                 text: { var t = wp.h ? wp.h.temperature : wp.a("temperature"); return t !== undefined ? Math.round(t) + "°" : "--"; } }
                     }
-                    Label { size: 20; text: wp.cond(wp.h ? wp.h.condition : (wp.w ? wp.w.state : "")) }
-                    Label { size: 15; color: Theme.text; visible: wp.note !== "" && !wp.h; text: wp.note }
+                    Label { size: 20; color: Theme.custom ? Theme.heroText : Theme.text; text: wp.cond(wp.h ? wp.h.condition : (wp.w ? wp.w.state : "")) }
+                    Label { size: 15; color: Theme.custom ? Theme.heroText : Theme.text; visible: wp.note !== "" && !wp.h; text: wp.note }
                 }
             }
 
@@ -182,7 +183,7 @@ Rectangle {
                        sub: wp.sun ? "Sunset " + wp.clock(wp.sun.attributes.next_setting) : "" }
                 Stat { icon: wp.moon.icon; title: "Moon"; value: wp.moon.lit + "%"; sub: wp.moon.name }
             }
-            Label { visible: wp.daylight !== ""; size: 12; color: Theme.textDim; leftPadding: 4 * Theme.u
+            Label { visible: wp.daylight !== ""; size: 12; color: Theme.custom ? Theme.heroMuted : Theme.textDim; leftPadding: 4 * Theme.u
                     text: "Daylight " + wp.daylight }
 
             // 24-hour chart: temperature line + rain-chance bars. Drag along it to preview the sky.
@@ -208,22 +209,22 @@ Rectangle {
                         if (hi - lo < 4) { hi += 2; lo -= 2; }
                         var top = 16 * Theme.u, bot = height - 4 * Theme.u;
                         var yAt = function (t) { return bot - (t - lo) / (hi - lo) * (bot - top); };
-                        c.fillStyle = "#3a5e8a";                         // rain-chance bars
+                        c.fillStyle = Theme.custom ? Theme.info : "#3a5e8a";                         // rain-chance bars
                         var bw = Math.max(2, width / n * 0.55);
                         for (i = 0; i < n; i++) {
                             var pp = d[i].precipitation_probability || 0;
                             if (pp > 0) c.fillRect(xAt(i) - bw / 2, height - pp / 100 * height * 0.6, bw, pp / 100 * height * 0.6);
                         }
-                        c.strokeStyle = "#f5b54a"; c.lineWidth = 2 * Theme.u; c.beginPath();   // temperature
+                        c.strokeStyle = Theme.custom ? Theme.amber : "#f5b54a"; c.lineWidth = 2 * Theme.u; c.beginPath();   // temperature
                         for (i = 0; i < n; i++) { if (i) c.lineTo(xAt(i), yAt(d[i].temperature)); else c.moveTo(xAt(i), yAt(d[i].temperature)); }
                         c.stroke();
-                        c.fillStyle = "#eef0f3"; c.font = (11 * Theme.u) + "px 'Open Sans'"; c.textAlign = "center";
-                        for (i = 0; i < n; i += 6) c.fillText(Math.round(d[i].temperature) + "°", xAt(i), yAt(d[i].temperature) - 6 * Theme.u);
+                        c.fillStyle = Theme.custom ? Theme.text : "#eef0f3"; c.font = (11 * Theme.u) + "px '" + Theme.font + "'"; c.textAlign = "center";
+                        for (i = 0; i < n; i += 6) c.fillText(Math.round(d[i].temperature) + "°", (Theme.custom ? Math.max(15 * Theme.u, Math.min(width - 15 * Theme.u, xAt(i))) : xAt(i)), yAt(d[i].temperature) - 6 * Theme.u);
                         if (mark >= 0 && mark < n) {
-                            c.strokeStyle = "#eef0f3"; c.lineWidth = Math.max(1, Theme.u); c.beginPath();
+                            c.strokeStyle = Theme.custom ? Theme.text : "#eef0f3"; c.lineWidth = Math.max(1, Theme.u); c.beginPath();
                             c.moveTo(xAt(mark), 0); c.lineTo(xAt(mark), height); c.stroke();
-                            c.fillStyle = "#f5b54a"; c.beginPath(); c.arc(xAt(mark), yAt(d[mark].temperature), 4 * Theme.u, 0, 2 * Math.PI); c.fill();
-                            c.fillStyle = "#eef0f3";
+                            c.fillStyle = Theme.custom ? Theme.amber : "#f5b54a"; c.beginPath(); c.arc(xAt(mark), yAt(d[mark].temperature), 4 * Theme.u, 0, 2 * Math.PI); c.fill();
+                            c.fillStyle = Theme.custom ? Theme.text : "#eef0f3";
                             c.fillText((d[mark].precipitation_probability || 0) + "% rain", Math.max(30 * Theme.u, Math.min(width - 30 * Theme.u, xAt(mark))), 10 * Theme.u);
                         }
                     }
@@ -232,7 +233,7 @@ Rectangle {
                     model: wp.hourly.length > 1 ? Math.ceil(wp.hourly.length / 6) : 0
                     Label {
                         readonly property int i: index * 6
-                        x: chart.x + chart.xAt(i) - width / 2; y: parent.height - 19 * Theme.u
+                        x: Theme.custom ? Math.max(12 * Theme.u, Math.min(parent.width - 12 * Theme.u - width, chart.x + chart.xAt(i) - width / 2)) : chart.x + chart.xAt(i) - width / 2; y: parent.height - 19 * Theme.u
                         size: 11; color: Theme.textDim
                         text: i === 0 ? "Now" : WeatherNote.hourText(new Date(wp.hourly[i].datetime))
                     }
@@ -334,7 +335,7 @@ Rectangle {
                     }
                 }
             }
-            Label { size: 11; color: Theme.textFaint; text: wp.a("attribution") || ""; leftPadding: 4 * Theme.u }
+            Label { size: 11; color: Theme.custom ? Theme.heroMuted : Theme.textFaint; text: wp.a("attribution") || ""; leftPadding: 4 * Theme.u }
         }
     }
 
