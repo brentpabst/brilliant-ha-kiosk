@@ -24,6 +24,8 @@ on:
       - "requirements_test.txt"
       - "hacs.json"
       - ".github/workflows/integration.yml"
+      - ".github/workflows/harborline-release.yml"
+      - "scripts/harborline-release.py"
   pull_request:
     paths:
       - "custom_components/**"
@@ -36,6 +38,8 @@ on:
       - "requirements_test.txt"
       - "hacs.json"
       - ".github/workflows/integration.yml"
+      - ".github/workflows/harborline-release.yml"
+      - "scripts/harborline-release.py"
   schedule:
     - cron: "17 5 * * 1"        # weekly: new Home Assistant releases can break the integration
   workflow_dispatch:

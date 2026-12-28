@@ -19,7 +19,34 @@ are separate packages. This fork does not publish or replace the upstream PyPI p
   No release is claimed to be published merely because a pin exists. A missing or mismatched
   download fails without reaching SSH upload. Never rebuild/replace a published tag's bundle;
   use a distinct version for changed bytes. The normal release workflow deliberately skips
-  `-harborline.` tags; upload the already verified trial assets rather than auto-rebuilding.
+  `-harborline.` tags; use the dedicated manual workflow below.
+
+### Publish through GitHub Actions
+
+In the fork's **Actions → Harborline trial release → Run workflow**, select branch **main**
+and tag **v1.7.7-harborline.1**. The default unchecked **Publish** setting only builds and
+verifies the pinned archive, and saves the three verified assets for review. No tag or release
+is created in this mode. Once the owner approves publication, dispatch again with **Publish**
+checked. The workflow repeats all checks before it creates anything.
+
+The repeatable build uses the exact reviewed native commit (not the latest main), the original
+builder, an isolated amd64 Debian 13.7 slim image pinned by digest (GNU tar 1.35, gzip 1.13),
+a fixed umask, locale and source commit timestamp. A size or checksum mismatch stops the
+workflow before any tag/release write. Inspect the runner/tool versions, source checkout,
+file modes and internal manifest if it cannot reproduce the pin; never change the integration
+pin just to make the job pass.
+
+Only the explicit publish job receives GitHub contents-write permission. It refuses a tag
+pointing to another commit, creates a draft prerelease, uploads missing assets without overwrite,
+downloads every asset again and checks exact bytes before publishing. A matching previously
+published prerelease is a verified no-op; a mismatching one is refused. An interrupted matching
+draft can be resumed with a new approved dispatch, but existing wrong bytes/extra assets are
+never overwritten or deleted. This workflow never marks the trial as GitHub's latest release.
+It is disabled outside the fork's main branch and never publishes on PRs.
+
+The HA management component remains a separately versioned integration package, not part of
+this panel release. The workflow does not distribute or install it, publish PyPI packages, access
+your Home Assistant instance, or operate any panel.
 * The catalog is a reviewed local trust root, not a signature from the release page. If the
   release site is later compromised, changing the archive or its accompanying checksum cannot
   change the accepted bytes. Any later fork pin requires a reviewed integration update.
