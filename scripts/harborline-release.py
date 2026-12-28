@@ -24,7 +24,10 @@ IMAGE = (
     "7378260c0a098d27ac206225db5e7d92b8c7c84ea7afccc86eeb513756bbd392"
 )
 # Each future version needs review of both its source and the integration's independent byte pin.
-SOURCES = {"v1.7.7-harborline.1": "f1d561f62bd13bcffb22255a479f108f7ed654b3"}
+SOURCES = {
+    "v1.7.7-harborline.1": "f1d561f62bd13bcffb22255a479f108f7ed654b3",
+    "v1.7.8-harborline.1": "15c920e0341718f6f68618064393ab33b35621f8",
+}
 
 
 class Refused(RuntimeError):

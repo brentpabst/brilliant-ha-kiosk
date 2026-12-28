@@ -27,6 +27,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from .conftest import HEALTH, STABLE, entity_id, make_entry, make_panel, setup_entry
 
 TAG = "v1.7.7-harborline.1"
+LATEST_TAG = "v1.7.8-harborline.1"
 BUNDLE = b"reviewed test bundle"
 PIN = PinnedRelease(hashlib.sha256(BUNDLE).hexdigest(), len(BUNDLE))
 
@@ -36,11 +37,18 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
         assert harborline_version(tag) is not None
         assert re.fullmatch(r"[0-9a-f]{64}", pin.sha256)
         assert 0 < pin.size < 50 * 1024 * 1024
-    release = catalog()[0]
-    assert pinned_harborline(release) == HARBORLINE_RELEASES[release.tag]
-    assert release.sha256_url is None
-    assert pinned_harborline(replace(release, bundle_url="https://example.invalid/other")) is None
-    assert pinned_harborline(replace(release, tag="unknown")) is None
+    assert set(HARBORLINE_RELEASES) == {TAG, LATEST_TAG}
+    assert HARBORLINE_RELEASES[TAG] == PinnedRelease(
+        "cf9bf3bec5faf92483307f8bf4989d270c5271ddd3166b07834b1269b6336cdc", 1880113
+    )
+    assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
+        "b3f74cfdf485f83b6ad8865be8234887eeacf992e3e0338b0bdcabd58238bc6c", 1894211
+    )
+    for release in catalog():
+        assert pinned_harborline(release) == HARBORLINE_RELEASES[release.tag]
+        assert release.sha256_url is None
+        assert pinned_harborline(replace(release, bundle_url="https://example.invalid/other")) is None
+        assert pinned_harborline(replace(release, tag="unknown")) is None
 
 
 @pytest.mark.parametrize(
@@ -48,6 +56,10 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
     [
         (TAG, "v1.7.7", True),
         (TAG, "v1.7.8", False),
+        (LATEST_TAG, TAG, True),
+        (LATEST_TAG, "v1.7.8", True),
+        (LATEST_TAG, "v1.7.9", False),
+        (TAG, LATEST_TAG, False),
         (TAG, "v1.7.7-nightly.20261228.gabcdef", False),
         (TAG, None, False),
         (TAG, "weird", False),
@@ -103,13 +115,14 @@ async def test_default_and_fork_panel_are_isolated(
     await hass.async_block_till_done()
     fork = hass.states.get(update2)
     assert fork.state == STATE_ON
-    assert fork.attributes["latest_version"] == TAG
-    assert fork.attributes["release_url"].endswith("/tag/" + TAG)
+    assert fork.attributes["latest_version"] == LATEST_TAG
+    assert fork.attributes["release_url"].endswith("/tag/" + LATEST_TAG)
     assert hass.states.get(update1).attributes["latest_version"] == STABLE.tag
     assert first.options["channel"] == "stable"
-    pinned = HARBORLINE_RELEASES[TAG]
+    pinned = HARBORLINE_RELEASES[LATEST_TAG]
     await hass.services.async_call("update", "install", {ATTR_ENTITY_ID: update2}, blocking=True)
-    releases.download.assert_awaited_once_with(catalog()[0], sha256=pinned.sha256, size=pinned.size)
+    release = next(item for item in catalog() if item.tag == LATEST_TAG)
+    releases.download.assert_awaited_once_with(release, sha256=pinned.sha256, size=pinned.size)
     second_panel.install.assert_awaited_once_with(b"bundle", pinned.sha256, size=pinned.size)
     second_panel.close.assert_awaited()
     panel.install.assert_not_awaited()
@@ -198,11 +211,21 @@ async def test_failed_activation_reports_existing_rollback(
 async def test_already_installed_fork_is_not_offered_again(
     hass: HomeAssistant, panel: MagicMock, releases: MagicMock
 ) -> None:
-    panel.health.return_value = replace(HEALTH, version=TAG)
+    panel.health.return_value = replace(HEALTH, version=LATEST_TAG)
     await setup_entry(hass, make_entry(channel="harborline"))
     state = hass.states.get(entity_id(hass, "update", "kiosk"))
     assert state.state == STATE_OFF
-    assert state.attributes["latest_version"] == TAG
+    assert state.attributes["latest_version"] == LATEST_TAG
+
+
+async def test_earlier_reviewed_fork_is_offered_new_release(
+    hass: HomeAssistant, panel: MagicMock, releases: MagicMock
+) -> None:
+    panel.health.return_value = replace(HEALTH, version=TAG)
+    await setup_entry(hass, make_entry(channel="harborline"))
+    state = hass.states.get(entity_id(hass, "update", "kiosk"))
+    assert state.state == STATE_ON
+    assert state.attributes["latest_version"] == LATEST_TAG
 
 
 async def test_theme_settings_are_validated_by_panel_without_secrets(

@@ -176,6 +176,12 @@ class WorkflowTests(unittest.TestCase):
         assert plan.source == "f1d561f62bd13bcffb22255a479f108f7ed654b3"
         assert plan.size == 1880113
         assert plan.sha256 == "cf9bf3bec5faf92483307f8bf4989d270c5271ddd3166b07834b1269b6336cdc"
+        new = release.reviewed_plan("v1.7.8-harborline.1")
+        assert new.source == "15c920e0341718f6f68618064393ab33b35621f8"
+        assert new.size == 1894211
+        assert new.sha256 == "b3f74cfdf485f83b6ad8865be8234887eeacf992e3e0338b0bdcabd58238bc6c"
+        with self.assertRaises(release.Refused):
+            release.reviewed_plan("v1.7.8-harborline.2")
         with self.assertRaises(release.Refused):
             release.reviewed_plan("v1.7.7")
         with self.assertRaises(release.Refused):
@@ -203,7 +209,10 @@ class WorkflowTests(unittest.TestCase):
     def test_workflow_is_read_only_unless_explicitly_confirmed(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/harborline-release.yml").read_text())
         assert set(workflow["on"]) == {"workflow_dispatch"}
-        assert workflow["on"]["workflow_dispatch"]["inputs"]["publish"]["default"] is False
+        inputs = workflow["on"]["workflow_dispatch"]["inputs"]
+        assert inputs["publish"]["default"] is False
+        assert set(inputs["tag"]["options"]) == set(release.SOURCES)
+        assert inputs["tag"]["default"] == "v1.7.8-harborline.1"
         assert workflow["permissions"] == {"contents": "read"}
         verify = workflow["jobs"]["verify"]
         publish = workflow["jobs"]["publish"]
