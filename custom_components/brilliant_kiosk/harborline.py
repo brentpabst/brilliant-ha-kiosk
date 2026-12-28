@@ -26,6 +26,12 @@ HARBORLINE_RELEASES: Mapping[str, PinnedRelease] = {
         sha256="cf9bf3bec5faf92483307f8bf4989d270c5271ddd3166b07834b1269b6336cdc",
         size=1880113,
     ),
+    # Exact merged v1.7.8 sync, timer/camera and native clock/screensaver source.
+    # 15c920e0341718f6f68618064393ab33b35621f8.
+    "v1.7.8-harborline.1": PinnedRelease(
+        sha256="b3f74cfdf485f83b6ad8865be8234887eeacf992e3e0338b0bdcabd58238bc6c",
+        size=1894211,
+    ),
 }
 
 
