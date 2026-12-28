@@ -92,7 +92,7 @@ Tile {
         Label { text: t.fmt(t.cur) + "°"; size: 30; font.weight: Font.Light }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            Label { size: 13; color: t.accent; text: t.nice(t.action ? t.action : t.shownMode) }
+            Label { size: 13; color: Theme.custom && t.action === "idle" ? Theme.textDim : t.accent; text: t.nice(t.action ? t.action : t.shownMode) }
             Label { size: 13; color: Theme.textDim; text: "→ " + t.targetText() }
         }
     }
@@ -102,7 +102,7 @@ Tile {
         anchors { left: parent.left; right: parent.right; top: reading.bottom; margins: Theme.pad; topMargin: 8 * Theme.u }
         spacing: 8 * Theme.u
         Rectangle {
-            width: t.showFan ? (parent.width - 8 * Theme.u) / 2 : parent.width; height: 44 * Theme.u; radius: 12 * Theme.u
+            width: t.showFan ? (parent.width - 8 * Theme.u) / 2 : parent.width; height: 44 * Theme.u; radius: Theme.custom ? Theme.controlRadius : 12 * Theme.u
             color: mc.pressed ? Theme.cardPressed : (t.shownMode === "off" ? Theme.track : Theme.amberSoft)
             Label { anchors.centerIn: parent; size: 14; color: t.shownMode === "off" ? Theme.text : Theme.amber
                     text: "Mode: " + t.nice(t.shownMode) }
@@ -110,7 +110,7 @@ Tile {
         }
         Rectangle {
             visible: t.showFan
-            width: (parent.width - 8 * Theme.u) / 2; height: 44 * Theme.u; radius: 12 * Theme.u
+            width: (parent.width - 8 * Theme.u) / 2; height: 44 * Theme.u; radius: Theme.custom ? Theme.controlRadius : 12 * Theme.u
             readonly property bool on: t.attrs.fan_mode === "on"
             color: fc.pressed ? Theme.cardPressed : (on ? Theme.blueSoft : Theme.track)
             Label { anchors.centerIn: parent; size: 14; color: parent.on ? Theme.blue : Theme.text
@@ -126,7 +126,7 @@ Tile {
         Repeater {
             model: [-1, 1]
             Rectangle {
-                width: (parent.width - 8 * Theme.u) / 2; height: 44 * Theme.u; radius: 12 * Theme.u
+                width: (parent.width - 8 * Theme.u) / 2; height: 44 * Theme.u; radius: Theme.custom ? Theme.controlRadius : 12 * Theme.u
                 color: pm.pressed ? Theme.cardPressed : Theme.track
                 opacity: t.shownMode === "off" ? 0.5 : 1
                 Icon { anchors.centerIn: parent; size: 20; name: modelData < 0 ? "minus" : "plus"; color: Theme.text }

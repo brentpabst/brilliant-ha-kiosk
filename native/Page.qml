@@ -23,8 +23,8 @@ Flickable {
         height: 28 * Theme.u
         visible: page.contentHeight > page.height + 4 && !page.atYEnd
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#000e1013" }
-            GradientStop { position: 1.0; color: "#e60e1013" }
+            GradientStop { position: 0.0; color: Theme.custom ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0) : "#000e1013" }
+            GradientStop { position: 1.0; color: Theme.custom ? Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.9) : "#e60e1013" }
         }
     }
 
@@ -59,7 +59,7 @@ Flickable {
                     sourceComponent: Hero { weatherEntity: page.weatherEntity; insideEntity: page.insideEntity }
                     onLoaded: item.width = Qt.binding(function () { return width; })
                 }
-                Label { visible: !!sec.s.title; text: (sec.s.title || "").toUpperCase(); size: 15; color: Theme.textDim; font.weight: Font.DemiBold; leftPadding: 4 * Theme.u }
+                Label { visible: !!sec.s.title; text: (sec.s.title || "").toUpperCase(); size: Theme.custom ? 13 : 15; color: Theme.textDim; font.weight: Font.DemiBold; font.letterSpacing: Theme.custom ? Theme.u * 0.7 : 0; leftPadding: 4 * Theme.u }
                 Flow {
                     id: flow
                     width: parent.width

@@ -5,6 +5,9 @@ import "."
 // locally through the bridge (instant, works without HA) and shows a "This switch" marker.
 Tile {
     id: t
+    readonly property bool fanIcon: Theme.custom && icon === "fan"
+    readonly property color stateInk: fanIcon ? Theme.info : Theme.amber
+    readonly property color stateFill: fanIcon ? Theme.card : Theme.amberSoft
     readonly property bool local: Panel.available && entity !== "" && entity === Panel.loadEntity
     readonly property bool on: local ? Panel.on : stateText === "on"
     readonly property real level: local ? Panel.level
@@ -27,13 +30,13 @@ Tile {
         id: badge
         x: Theme.pad; y: Theme.pad
         width: 38 * Theme.u; height: width; radius: width / 2
-        color: t.on ? Theme.amberSoft : Theme.track
-        Icon { anchors.centerIn: parent; size: 22; name: t.icon || (t.on ? "lightbulb" : "lightbulb-outline"); color: t.on ? Theme.amber : Theme.textDim }
+        color: t.on ? t.stateFill : Theme.track
+        Icon { anchors.centerIn: parent; size: 22; name: t.icon || (t.on ? "lightbulb" : "lightbulb-outline"); color: t.on ? t.stateInk : Theme.textDim }
     }
     Column {
         anchors { left: badge.right; leftMargin: 10 * Theme.u; right: parent.right; rightMargin: Theme.pad; verticalCenter: badge.verticalCenter }
         Label { width: parent.width; text: t.name; size: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
-        Label { width: parent.width; size: 14; color: t.on ? Theme.amber : Theme.textDim
+        Label { width: parent.width; size: 14; color: t.on ? t.stateInk : Theme.textDim
                 text: (t.unavailable ? "Unavailable" : (t.on ? (t.dims ? "On · " + Math.round(t.level * 100) + "%" : "On") : "Off"))
                       + (t.local ? " · this switch" : "") }
     }
