@@ -216,7 +216,8 @@
         "name": "Release channel",
         "state": {
           "stable": "Stable",
-          "nightly": "Nightly"
+          "nightly": "Nightly",
+          "harborline": "Harborline (reviewed fork)"
         }
       }
     },
@@ -302,6 +303,12 @@
     },
     "nightly_not_allowed": {
       "message": "{tag} is a nightly build. Select the nightly channel (Release channel) of this panel first. Nightly builds are checked only against their own checksum file, which is a weaker guarantee than a stable release."
+    },
+    "harborline_not_allowed": {
+      "message": "Select the Harborline release channel on this panel before installing {tag}."
+    },
+    "harborline_not_pinned": {
+      "message": "The selected bundle {tag} is not in this integration's reviewed Harborline catalog."
     },
     "release_not_pinned": {
       "message": "{tag} is not in this integration's list of verified releases, so it will not be installed on a panel. Update Brilliant Kiosk in Settings → Updates to get a version that includes it; a repair notice offers this when an update is available."
@@ -526,7 +533,7 @@
     },
     "install_version": {
       "name": "Install version",
-      "description": "Installs a specific kiosk release with ha-kiosk-setup. A stable release must be one this integration has a checksum for; a nightly needs the nightly channel.",
+      "description": "Installs a specific kiosk release with ha-kiosk-setup. A stable release must be one this integration has a checksum for; a nightly needs the nightly channel. Harborline bundles require the panel's opt-in channel and an independent checksum pin.",
       "fields": {
         "config_entry_id": {
           "name": "Panel",

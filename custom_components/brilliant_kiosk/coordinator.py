@@ -33,6 +33,7 @@ from pybrilliantkiosk import (
 )
 
 from .const import (
+    CHANNEL_HARBORLINE,
     CHANNEL_NIGHTLY,
     CHANNEL_STABLE,
     CONF_CHANNEL,
@@ -61,7 +62,12 @@ from .const import (
     node_of,
     provider_of,
 )
-from .errors import panel_errors
+from .errors import InstallRefused, panel_errors
+from .harborline import (
+    catalog,
+    harborline_version,
+    pinned_harborline,
+)
 from .install import async_fetch_bundle, newest_unverifiable_stable
 
 if TYPE_CHECKING:
@@ -473,6 +479,16 @@ class BrilliantKioskCoordinator(DataUpdateCoordinator[KioskData]):
         await self.async_request_refresh()
 
     @property
+    def harborline_channel(self) -> bool:
+        """Only an explicit per-entry choice enables the fork catalog."""
+        return self.config_entry.options.get(CONF_CHANNEL) == CHANNEL_HARBORLINE
+
+    @property
+    def channel_releases(self) -> tuple[Release, ...]:
+        """Never mix upstream release candidates and independently reviewed fork releases."""
+        return catalog() if self.harborline_channel else self.releases.data or ()
+
+    @property
     def nightly_channel(self) -> bool:
         """The user chose the nightly channel (the only way a nightly may be installed)."""
         return str(self.config_entry.options.get(CONF_CHANNEL, CHANNEL_STABLE)) == CHANNEL_NIGHTLY
@@ -501,10 +517,36 @@ class BrilliantKioskCoordinator(DataUpdateCoordinator[KioskData]):
         """
         self.ensure_installed()
         with panel_errors():
-            bundle, sha256, size = await async_fetch_bundle(
-                self.releases.client, release, nightly_allowed=self.nightly_channel
-            )
-            await self.panel.install(bundle, sha256, size=size)
+            if self.harborline_channel:
+                pinned = pinned_harborline(release)
+                if pinned is None:
+                    raise InstallRefused(
+                        "harborline_not_pinned", "Not a reviewed Harborline bundle", release.tag
+                    )
+                bundle, _ = await self.releases.client.download(
+                    release, sha256=pinned.sha256, size=pinned.size
+                )
+                # Recheck the live entry after the download: changing the selection while a
+                # download is in flight must not authorize a root-level install on this panel.
+                if not self.harborline_channel:
+                    raise InstallRefused(
+                        "harborline_not_allowed",
+                        "Harborline channel no longer selected",
+                        release.tag,
+                    )
+                await self.panel.install(bundle, pinned.sha256, size=pinned.size)
+                # pybrilliantkiosk's setting allowlist is cached per SSH connection. The
+                # installed setup tool owns the new keys; reconnect to refresh that allowlist.
+                await self.panel.close()
+            else:
+                if harborline_version(release.tag) or harborline_version(release.version):
+                    raise InstallRefused(
+                        "harborline_not_allowed", "Harborline channel not selected", release.tag
+                    )
+                bundle, sha256, size = await async_fetch_bundle(
+                    self.releases.client, release, nightly_allowed=self.nightly_channel
+                )
+                await self.panel.install(bundle, sha256, size=size)
         await self.async_request_refresh()
 
     async def async_apply_mqtt_provider(self, provider: str, device_id: str) -> None:

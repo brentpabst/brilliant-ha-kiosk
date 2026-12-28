@@ -31,7 +31,8 @@ CONF_MQTT_PASSWORD: Final = "mqtt_password"  # noqa: S105
 
 CHANNEL_STABLE: Final = "stable"
 CHANNEL_NIGHTLY: Final = "nightly"
-CHANNELS: Final = (CHANNEL_STABLE, CHANNEL_NIGHTLY)
+CHANNEL_HARBORLINE: Final = "harborline"
+CHANNELS: Final = (CHANNEL_STABLE, CHANNEL_NIGHTLY, CHANNEL_HARBORLINE)
 
 PROVIDER_BUILTIN: Final = "builtin"
 PROVIDER_BRILLIANT_MQTT: Final = "brilliant_mqtt"

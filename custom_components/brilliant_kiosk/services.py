@@ -10,7 +10,8 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
-from pybrilliantkiosk import UNITS
+from pybrilliantkiosk import UNITS, SettingsRejected
+from pybrilliantkiosk.env import render_line
 
 from .const import (
     ATTR_AUTHORIZED_KEYS,
@@ -39,6 +40,15 @@ from .redact import scrub_logs
 
 _VALUE = probatio.Any(str, int, float, bool)
 _VALUES = probatio.Schema({cv.string: _VALUE})
+_THEME_KEYS = frozenset(
+    {
+        "KIOSK_THEME",
+        "KIOSK_THEME_MODE",
+        "KIOSK_THEME_AUTO_SOURCE",
+        "KIOSK_THEME_DAY_START",
+        "KIOSK_THEME_NIGHT_START",
+    }
+)
 
 
 def _text(value: Any) -> str:
@@ -79,6 +89,22 @@ async def _set_env(call: ServiceCall) -> None:
     if not changes and not delete:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="nothing_to_change")
     with panel_errors():
+        if _THEME_KEYS.intersection((*changes, *delete)):
+            # Validate the effective theme settings using this panel's installed setup tool,
+            # without reading or passing any secret setting to the validator. This also
+            # checks related values (the day/night boundaries) when changing just one.
+            effective = {
+                key: value
+                for key, value in (await coordinator.panel.get_settings()).items()
+                if key in _THEME_KEYS
+            }
+            effective.update({key: value for key, value in changes.items() if key in _THEME_KEYS})
+            for key in delete:
+                effective.pop(key, None)
+            if effective:
+                text = "\n".join(render_line(key, value) for key, value in effective.items()) + "\n"
+                if errors := await coordinator.panel.check_env(text):
+                    raise SettingsRejected("; ".join(errors))
         changed = await coordinator.panel.set_env(changes, delete, restart=call.data[ATTR_RESTART])
     if changed:
         await coordinator.async_request_refresh()
@@ -124,7 +150,7 @@ async def _install_version(call: ServiceCall) -> None:
     coordinator.ensure_installed()
     tag = call.data[ATTR_TAG]
     # The GitHub tag (v1.4.0, nightly-20261108) or the bundle version, as the update entity does.
-    release = next((r for r in coordinator.releases.data or () if tag in (r.tag, r.version)), None)
+    release = next((r for r in coordinator.channel_releases if tag in (r.tag, r.version)), None)
     if release is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
