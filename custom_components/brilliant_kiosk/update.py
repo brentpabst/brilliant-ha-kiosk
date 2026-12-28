@@ -17,6 +17,7 @@ from . import BrilliantKioskConfigEntry
 from .const import CHANNEL_NIGHTLY, CHANNEL_STABLE, CONF_CHANNEL, DOMAIN
 from .coordinator import BrilliantKioskCoordinator
 from .entity import BrilliantKioskEntity
+from .harborline import FORK_RELEASES_URL, harborline_is_newer, harborline_version
 from .install import is_installable
 
 PARALLEL_UPDATES = 1
@@ -78,6 +79,14 @@ class KioskUpdate(BrilliantKioskEntity, UpdateEntity):
         release versions are never offered.
         """
         installed = self.installed_version
+        if self.coordinator.harborline_channel:
+            fork_candidates = [
+                (fork_key, release)
+                for release in self.coordinator.channel_releases
+                if (fork_key := harborline_version(release.tag)) is not None
+                and harborline_is_newer(release.tag, installed)
+            ]
+            return max(fork_candidates, key=lambda pair: pair[0])[1] if fork_candidates else None
         candidates = [
             (key, release)
             for release in self.coordinator.releases.data or ()
@@ -106,12 +115,16 @@ class KioskUpdate(BrilliantKioskEntity, UpdateEntity):
 
         The generic compare ranks ``...g89ec239`` below ``...gabc1234`` by their commit hashes.
         """
+        if self.coordinator.harborline_channel:
+            return harborline_is_newer(latest_version, installed_version)
         return is_newer(latest_version, installed_version)
 
     @property
     def release_url(self) -> str | None:
         """Link to the latest release."""
         latest = self._latest
+        if latest and self.coordinator.harborline_channel:
+            return f"{FORK_RELEASES_URL}/tag/{latest.tag}"
         return RELEASE_URL.format(tag=latest.tag) if latest else None
 
     @property
@@ -128,7 +141,7 @@ class KioskUpdate(BrilliantKioskEntity, UpdateEntity):
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         """Download and install a release (never a first install: see ``ensure_installed``)."""
         self.coordinator.ensure_installed()
-        releases = self.coordinator.releases.data or ()
+        releases = self.coordinator.channel_releases
         target = (
             next((r for r in releases if version in (r.tag, r.version)), None)
             if version

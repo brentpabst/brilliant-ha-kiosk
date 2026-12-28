@@ -14,6 +14,9 @@ permissions:
   contents: write
 jobs:
   bundle:
+    # Fork trial bundles have reviewed independent pins. Publish their exact prebuilt bytes,
+    # never an automatic rebuild on a release event (tar modes can differ across runners).
+    if: ${{ !contains(github.event.release.tag_name || inputs.tag, '-harborline.') }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}

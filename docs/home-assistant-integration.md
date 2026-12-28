@@ -32,7 +32,7 @@ an on-panel tool, `ha-kiosk-setup`. The integration is the Home Assistant side o
   is running.
 * **Operate**: restart a service or reboot the panel, read (redacted) service logs, read and write
   Brilliant message-bus variables.
-* **Update**: an update entity offers new kiosk releases (stable or nightly channel) and installs
+* **Update**: an update entity offers new kiosk releases (stable, nightly or the opt-in Harborline channel) and installs
   them with `ha-kiosk-setup`, which verifies the bundle, keeps the previous release and rolls
   back if the new one does not come up. Buttons roll back or reapply. A panel that has SSH but
   no kiosk can be installed from the setup dialog.
@@ -140,10 +140,11 @@ presents another key works the same way.
 | brilliant-mqtt device id | Required for `brilliant-mqtt` (`MQTT_DEVICE_ID`); this panel's device is linked to that MQTT device. |
 | Manage installs | Allow installing, updating and rolling back the kiosk from Home Assistant. Off by default when brilliant-mqtt manages the panel. |
 
-The **Release channel** select entity (stable or nightly) chooses which releases the update
-entity offers and whether a nightly may be installed (see [Data update](#data-update)). On first
+The **Release channel** select entity (stable, nightly or Harborline) chooses which releases the update
+entity offers and whether a nightly or custom fork bundle may be installed (see [Data update](#data-update)). On first
 setup it follows what is installed: a panel running a nightly starts on the nightly channel, any
-other on stable. Your later choice is never overwritten.
+other on stable. Your later choice is never overwritten. Harborline is never automatically selected.
+See the [Harborline trial and rollback guide](harborline-deployment.md) before opting in.
 
 ### How a panel is identified
 
@@ -313,7 +314,9 @@ asks for. To install on such a panel, remove it and add it again.
 
 A stable release must be in the pinned table. A nightly is installed only if the panel's
 **Release channel** is **Nightly**, and is checked only against its release's `.sha256` file,
-which is weaker (see [Data update](#data-update)).
+which is weaker (see [Data update](#data-update)). Harborline requires explicitly selecting the
+Harborline channel for that panel, then selecting a tag in this integration's independent fork
+catalog. The fork channel never uses a mutable checksum asset or an arbitrary release URL.
 
 ```yaml
 action: brilliant_kiosk.install_version
@@ -368,7 +371,7 @@ The full list, on the device **"\<Room\> Brilliant kiosk"**:
 | Entity | Type | Default | What it is |
 |---|---|---|---|
 | Kiosk | update | enabled | Installed and newest kiosk version of the selected channel, with release notes. Supports install (also a specific version) when **Manage installs** is on. Never offers a downgrade: a stable channel does not offer an older stable over an installed nightly. |
-| Release channel | select | enabled | `Stable` or `Nightly`. |
+| Release channel | select | enabled | `Stable`, `Nightly` or `Harborline (reviewed fork)`. |
 | Kiosk version | sensor (diagnostic) | enabled | The installed bundle version. |
 | Install state | sensor (diagnostic) | enabled | `Active`, `Disabled`, `Failed`, `In progress`, `Not installed` or `Installed manually` (the kiosk is there but was not installed with `ha-kiosk-setup`). |
 | Memory used | sensor (diagnostic) | enabled | Percent. |

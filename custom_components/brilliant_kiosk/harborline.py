@@ -1,0 +1,75 @@
+"""Opt-in Harborline bundles, independently pinned in the fork integration.
+
+The catalog is deliberately local and reviewed. A release page, API response or a mutable
+checksum served beside a bundle never expands this trust root. No per-panel URL is accepted.
+The initial pin records the deterministic artifact built twice from the merged native-theme
+source; publish those exact bytes before offering the trial to an opted-in panel.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+
+from pybrilliantkiosk import Release, parse_version
+
+from .pinned import PinnedRelease
+
+FORK_RELEASES_URL = "https://github.com/brentpabst/brilliant-ha-kiosk/releases"
+_VERSION = re.compile(r"^v(\d+)\.(\d+)\.(\d+)-harborline\.([1-9]\d*)$")
+
+# Exact merged native theme source: f1d561f62bd13bcffb22255a479f108f7ed654b3.
+# Do not generate pins from a mutable remote checksum. Review and publish the exact archive
+# independently; the integration verifies its byte count and digest before SSH upload.
+HARBORLINE_RELEASES: Mapping[str, PinnedRelease] = {
+    "v1.7.7-harborline.1": PinnedRelease(
+        sha256="cf9bf3bec5faf92483307f8bf4989d270c5271ddd3166b07834b1269b6336cdc",
+        size=1880113,
+    ),
+}
+
+
+def harborline_version(version: str | None) -> tuple[int, int, int, int] | None:
+    """Parse only the fork's distinct version namespace; no arbitrary tag strings."""
+    match = _VERSION.fullmatch(version or "")
+    if match is None:
+        return None
+    major, minor, patch, revision = map(int, match.groups())
+    return major, minor, patch, revision
+
+
+def harborline_is_newer(candidate: str | None, installed: str | None) -> bool:
+    """Offer known fork revisions without automatically downgrading newer official builds."""
+    new = harborline_version(candidate)
+    if new is None:
+        return False
+    old = harborline_version(installed)
+    if old is not None:
+        return new > old
+    upstream = parse_version(installed)
+    return (
+        upstream is not None
+        and not upstream.nightly
+        and new[:3] >= (upstream.major, upstream.minor, upstream.patch)
+    )
+
+
+def catalog() -> tuple[Release, ...]:
+    """Canonical release objects constructed from fixed pins and the fork URL, never fetched."""
+    return tuple(
+        Release(
+            tag=tag,
+            version=tag,
+            prerelease=False,
+            published_at=None,
+            body="Reviewed Harborline native kiosk bundle. Opt-in to this panel only.",
+            bundle_url=f"{FORK_RELEASES_URL}/download/{tag}/brilliant-ha-kiosk-{tag}.tar.gz",
+            sha256_url=None,
+        )
+        for tag in HARBORLINE_RELEASES
+    )
+
+
+def pinned_harborline(release: Release) -> PinnedRelease | None:
+    """Refuse noncanonical release metadata, including an alternate download URL."""
+    return HARBORLINE_RELEASES[release.tag] if release in catalog() else None

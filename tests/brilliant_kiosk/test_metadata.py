@@ -60,9 +60,10 @@ def test_the_workflow_uses_the_requirements_file_and_checks_formatting() -> None
 
 def test_manifest_links_and_quality_scale() -> None:
     manifest = _json("manifest.json")
-    base = "https://github.com/MikeI-Code/brilliant-ha-kiosk"
-    # The docs live where users land: the distribution repo's README (the full integration doc).
-    assert manifest["documentation"] == "https://github.com/MikeI-Code/ha-brilliant-kiosk"
+    base = "https://github.com/brentpabst/brilliant-ha-kiosk"
+    # Fork distribution documents its distinct channel and reports fork-specific issues.
+    assert manifest["documentation"] == f"{base}/blob/main/docs/home-assistant-integration.md"
+    assert manifest["version"] == "0.5.10+harborline.1"
     assert manifest["issue_tracker"] == f"{base}/issues"
     assert (
         manifest["quality_scale"] == "platinum"

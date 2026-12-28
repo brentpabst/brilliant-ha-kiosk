@@ -25,7 +25,7 @@ async def async_setup_entry(
 
 
 class ChannelSelect(BrilliantKioskEntity, SelectEntity):
-    """Stable or nightly releases for the update entity."""
+    """Official stable/nightly or the reviewed Harborline fork for this panel."""
 
     _attr_entity_category = EntityCategory.CONFIG
 
