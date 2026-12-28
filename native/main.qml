@@ -6,6 +6,7 @@ import QtQuick 2.15
 import QtQuick.Window 2.15
 import "."
 import "LovelaceLayout.js" as LovelaceLayout
+import "AssistTimers.js" as AssistTimersModel
 
 Window {
     id: win
@@ -16,6 +17,19 @@ Window {
     property var layout: ({ pages: [] })
     property int current: 0
     property string displayState: "awake"
+
+    // The local Wyoming voice daemon is the only timer source. No dashboard or HA registry changes.
+    property var assistTimers: []
+    property bool localVoice: false
+    Timer {
+        interval: 1000; repeat: true; triggeredOnStart: true
+        running: win.localVoice && win.current === 0 &&
+                 win.displayState !== "asleep" && win.displayState !== "photos"
+        onTriggered: {
+            var rows = AssistTimersModel.rows(Ha.readFile("/run/ha-kiosk-voice/assist-timers.json"), Date.now());
+            if (JSON.stringify(win.assistTimers) !== JSON.stringify(rows)) win.assistTimers = rows;
+        }
+    }
 
     // Opt-in Capture screen (KIOSK_CAPTURE=1, ha-kiosk-capture on 127.0.0.1:10721). Appended as a
     // synthetic last tab; win.layout.pages itself is left untouched for other code.
@@ -36,7 +50,7 @@ Window {
     function captureStatus(cb) {
         var x = new XMLHttpRequest();
         x.onreadystatechange = function () {
-            if (x.readyState !== XMLHttpRequest.DONE) return;
+            if (!Ha.answered(x)) return;
             var s = null;
             if (x.status === 200) { try { s = JSON.parse(x.responseText); } catch (e) {} }
             cb(s);
@@ -111,6 +125,7 @@ Window {
     Component.onCompleted: {
         var themeEnv=Ha.readFile("/etc/ha-kiosk/kiosk.env");
         Theme.configure(themeEnv, function(url) { return Ha.readUrl(url); });
+        localVoice = /^\s*KIOSK_VOICE\s*=\s*"?1"?\s*$/m.test(themeEnv);
         if(Theme.custom) {
             Theme.appearanceSettings(themeEnv,Ha.readFile("/var/lib/ha-kiosk/overrides.env"));
             refreshThemeAppearance();
@@ -151,9 +166,11 @@ Window {
             sourceComponent: modelData.type === "security" ? securityPage : modelData.type === "capture" ? capturePage
                 : (modelData.type === "music" || modelData.type === "sonos") ? musicPage : gridPage
             property var spec: modelData
+            property int pageIndex: index
         }
         Component { id: gridPage
-            Page { spec: parent.spec; weatherEntity: win.layout.weather || ""; insideEntity: win.layout.insideTemp || "" } }
+            Page { spec: parent.spec; weatherEntity: win.layout.weather || ""; insideEntity: win.layout.insideTemp || ""
+                   assistTimers: parent.pageIndex === 0 ? win.assistTimers : [] } }
         Component { id: musicPage
             MusicPage { speakers: parent.spec.speakers || [] } }
         Component { id: securityPage
@@ -175,8 +192,11 @@ Window {
     // Re-read so a change from HA applies without restarting the UI.
     Timer { interval: 5000; running: !pages.moving; repeat: true; triggeredOnStart: true
         onTriggered: {
+            var env = Ha.readFile("/etc/ha-kiosk/kiosk.env");
+            win.localVoice = /^\s*KIOSK_VOICE\s*=\s*"?1"?\s*$/m.test(env);
+            if (!win.localVoice && win.assistTimers.length) win.assistTimers = [];
             if(Theme.custom) {
-                Theme.appearanceSettings(Ha.readFile("/etc/ha-kiosk/kiosk.env"),Ha.readFile("/var/lib/ha-kiosk/overrides.env"));
+                Theme.appearanceSettings(env,Ha.readFile("/var/lib/ha-kiosk/overrides.env"));
                 win.refreshThemeAppearance();
             }
             var re = /^\s*TEXT_SCALE\s*=\s*"?([0-9.]+)/m, v = 1;

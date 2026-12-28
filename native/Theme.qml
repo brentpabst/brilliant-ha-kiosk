@@ -30,9 +30,9 @@ QtObject {
     function profileAsset(file) {
         return custom && file ? profileBase + file : "";
     }
-    function weatherAsset(mark) {
+    function weatherAsset(mark, appearance) {
         return lineWeatherArt && /^[a-zA-Z0-9_-]+$/.test(mark) ?
-            profileAsset(profile.weatherArt.directory + "/" + mode + "-" + mark + ".png") : "";
+            profileAsset(profile.weatherArt.directory + "/" + (appearance === "light" || appearance === "dark" ? appearance : mode) + "-" + mark + ".png") : "";
     }
     function configure(env, reader) {
         var base="";

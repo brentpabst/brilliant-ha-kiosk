@@ -8,21 +8,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_sky_qml_falls_back_to_sky_without_a_setting() -> None:
-    src = (ROOT / "native" / "Sky.qml").read_text(encoding="utf-8")
-    block = re.search(r"readonly property string mode: \{(.*?)\n    \}", src, re.S)
-    assert block, "mode property not found"
-    fallback = re.search(r"return m \? m\[1\]\.toLowerCase\(\) : \"(\w+)\";", block.group(1))
-    assert fallback, "fallback of mode not found"
+def test_shared_weather_effects_falls_back_to_sky_without_a_setting() -> None:
+    src = (ROOT / "native" / "WeatherEffects.js").read_text(encoding="utf-8")
+    fallback = re.search(r'return m \? m\[1\]\.toLowerCase\(\) : "(\w+)";', src)
+    assert fallback, "fallback of shared mode not found"
     assert fallback.group(1) == "sky"
-    assert "(off|sky|full)" in block.group(1), "full must stay selectable"
+    assert "(off|sky|full)" in src, "full must stay selectable"
 
 
-def test_no_other_qml_file_picks_its_own_default() -> None:
+def test_no_qml_file_picks_its_own_default() -> None:
     for qml in (ROOT / "native").glob("*.qml"):
-        if qml.name != "Sky.qml":
-            code = re.sub(r"//.*", "", qml.read_text(encoding="utf-8"))
-            assert "WEATHER_FX" not in code, qml.name
+        code = re.sub(r"//.*", "", qml.read_text(encoding="utf-8"))
+        assert "WEATHER_FX" not in code, qml.name
+    for name in ("Sky.qml", "Screensaver.qml"):
+        code = (ROOT / "native" / name).read_text(encoding="utf-8")
+        assert 'import "WeatherEffects.js" as WeatherEffects' in code
+        assert "WeatherEffects.mode(" in code
 
 
 def test_the_example_file_sets_sky() -> None:

@@ -27,10 +27,10 @@ def _documented_keys() -> set[str]:
     return set(re.findall(r"^([A-Z][A-Z0-9_]+)=", text, re.M))
 
 
-def _qml_file_keys() -> set[str]:
-    """Keys the QML UI parses straight out of kiosk.env with a regex."""
+def _native_file_keys() -> set[str]:
+    """Keys the QML UI and shared JavaScript helpers parse out of kiosk.env."""
     keys: set[str] = set()
-    for qml in (ROOT / "native").glob("*.qml"):
+    for qml in (*((ROOT / "native").glob("*.qml")), *((ROOT / "native").glob("*.js"))):
         # e.g.  /^\s*WEATHER_FX\s*=\s*"?(off|sky|full)/mi.exec(Ha.readFile(".../kiosk.env"))
         pattern = re.escape("^\\s*") + r"([A-Z][A-Z0-9_]+)" + re.escape("\\s*=")
         keys |= set(re.findall(pattern, qml.read_text(encoding="utf-8")))
@@ -52,6 +52,6 @@ def test_documented_settings_are_allowed() -> None:
 
 
 def test_settings_read_by_the_ui_are_allowed() -> None:
-    found = _qml_file_keys()
+    found = _native_file_keys()
     assert "WEATHER_FX" in found  # the scan itself works
     assert found - _setup_keys() == set()

@@ -5,6 +5,8 @@ Wants=network-online.target
 
 [Service]
 User=root
+RuntimeDirectory=ha-kiosk-voice
+RuntimeDirectoryMode=0700
 EnvironmentFile=-/etc/ha-kiosk/kiosk.env
 WorkingDirectory=/data/switch-embedded
 ExecStart=/data/switch-embedded/env/bin/python -u /etc/ha-kiosk/ha-kiosk-voice.py

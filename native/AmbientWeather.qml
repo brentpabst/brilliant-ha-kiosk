@@ -8,6 +8,7 @@ Item {
     clip: true
     property string condition: ""
     property bool night: false
+    property string appearance: Theme.mode
     property bool running: true
     property string effectMode: "sky"
     readonly property bool animate: running && effectMode === "full"
@@ -25,8 +26,8 @@ Item {
     visible: effectMode !== "off" && supported
     // Any loaded visible figure has a bitmap; fallback native condition icon if custom artwork is missing.
     readonly property bool artReady: { for (var i=0;i<children.length;i++) { var item=children[i]; if(item.visible && item.status===Image.Ready)return true; } return false; }
-    opacity: Theme.artOpacity
-    function image(name) { return Theme.weatherAsset(name); }
+    opacity: appearance === "dark" ? Theme.profile.weatherArt.darkOpacity : Theme.profile.weatherArt.lightOpacity
+    function image(name) { return Theme.weatherAsset(name, appearance); }
     property string celestial: night ? "moon" : "sun"
     component Figure: Image {
         property string mark: ""

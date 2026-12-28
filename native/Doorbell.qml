@@ -13,6 +13,7 @@
 //   DOORBELL_SECS=45           how long the pop-up stays open
 //   DOORBELL_MOTION=0          1 = also pop up on camera motion events (device_class motion)
 //   DOORBELL_CAMERAS=          explicit pairs, e.g. event.front_door_ding=camera.front_door_live_view,...
+//                              event.side_smart_detection:person=camera.side_door matches only person events
 //                              (default: found automatically from the entity names)
 //   DOORBELL_LOCKS=            doorbell=lock name pairs for the lock button (default: the same name)
 //   CAMERA_LIVE=               camera.x=rtsp://host:port/path,... H.264 RTSP streams for live video
@@ -36,8 +37,9 @@ Rectangle {
     property bool enabled_: true
     property bool motion: false
     property int secs: 45
-    property var manual: ({})          // DOORBELL_CAMERAS pairs
-    property var lastSeen: ({})         // event entity -> last event timestamp handled
+    property var manual: ({})          // event entity -> {camera, type} (type optional)
+    property var lastSeen: ({})         // event entity -> greatest event timestamp observed
+    property string activeKind: ""     // doorbell, person, motion, detection or manual
     property int tick: 0
     property bool frontIsA: true
     property var liveMap: ({})          // CAMERA_LIVE pairs
@@ -85,11 +87,7 @@ Rectangle {
         enabled_ = env("DOORBELL", "1") !== "0";
         motion = env("DOORBELL_MOTION", "0") === "1";
         secs = Math.max(10, parseInt(env("DOORBELL_SECS", "45")) || 45);
-        var m = {};
-        env("DOORBELL_CAMERAS", "").split(",").forEach(function (p) {
-            var kv = p.split("="); if (kv.length === 2 && kv[0].trim() && kv[1].trim()) m[kv[0].trim()] = kv[1].trim();
-        });
-        manual = m;
+        manual = parseMappings(env("DOORBELL_CAMERAS", ""));
         lockButton.pairs = lockButton.parsePairs(env("DOORBELL_LOCKS", ""));
         liveOn = env("CAMERA_LIVE_ON", "1") !== "0";
         var l = {};
@@ -142,12 +140,24 @@ Rectangle {
              + "! " + decoders[decoder][scale ? 1 : 0]
              + "qtvideosink sync=false";
     }
-    function masked(url) { return url.replace(/\/\/([^:@\/]*):[^@\/]*@/, "//$1:***@"); }
+
+    // A type suffix is optional and filters the HA event's exact event_type attribute.
+    // The old event.id=camera.id spelling retains its original behavior.
+    function parseMappings(text) {
+        var pairs = {};
+        text.split(",").forEach(function (p) {
+            var kv = p.split("=");
+            if (kv.length !== 2 || !kv[1].trim()) return;
+            var key = /^(event\.[a-z0-9_]+)(?::([a-z0-9_]+))?$/.exec(kv[0].trim());
+            if (key) pairs[key[1]] = { camera: kv[1].trim(), type: key[2] || "" };
+        });
+        return pairs;
+    }
 
     // Which camera belongs to an event entity: explicit pair, else the same name prefix
     // (event.front_door_ding -> camera.front_door_live_view / camera.front_door).
     function cameraFor(ev) {
-        if (manual[ev]) return manual[ev];
+        if (manual[ev]) return manual[ev].camera;
         var base = ev.replace(/^event\./, "").replace(/_(ding|doorbell|press|ring|motion|person)$/, "");
         var tries = ["camera." + base + "_live_view", "camera." + base, "camera." + base + "_snapshot"];
         for (var i = 0; i < tries.length; i++) if (Ha.get(tries[i])) return tries[i];
@@ -155,12 +165,59 @@ Rectangle {
     }
     function kindOf(ev) {
         var s = Ha.get(ev); var dc = s && s.attributes.device_class;
-        if (manual[ev]) return dc === "motion" ? "motion" : "doorbell";
+        var pair = manual[ev];
+        if (pair && pair.type) {
+            if (!s || s.attributes.event_type !== pair.type) return "";
+            if (pair.type === "person") return "person";
+            if (pair.type === "ring" || dc === "doorbell") return "doorbell";
+            if (pair.type === "motion" || dc === "motion") return "motion";
+            return "detection";
+        }
+        if (pair) return dc === "motion" ? "motion" : "doorbell";
+        if (s && s.attributes.doorbell) return "";   // a forwarded panel press already seen by pollRing()
         return dc === "doorbell" ? "doorbell" : (dc === "motion" && motion ? "motion" : "");
     }
     function niceName(e) {
         var s = Ha.get(e); var n = (s && s.attributes.friendly_name) || e;
         return n.replace(/\s+(Ding|Doorbell|Motion|Live view)$/i, "");
+    }
+
+    function eventTitle(id, kind) {
+        var title = niceName(id);
+        return kind === "person" || kind === "detection"
+                ? title.replace(/\s+(Smart detection|Person detected|Detection)$/i, "").trim() : title;
+    }
+    function eventLabel(kind) {
+        return kind === "person" ? "Person detected" : (kind === "motion" ? "Motion"
+                : (kind === "detection" ? "Detection" : "Doorbell"));
+    }
+    function remember(id, now) {
+        var s = Ha.get(id);
+        var t = s ? Date.parse(s.state) : NaN;
+        if (isNaN(t) || t > now || (lastSeen[id] !== undefined && t <= lastSeen[id])) return NaN;
+        lastSeen[id] = t;
+        return t;
+    }
+    // get_states on connection/reconnection includes the last event, not a new event.
+    // Record those timestamps without popping up or restarting the existing view.
+    function seedEvents() {
+        var now = Date.now();
+        for (var id in Ha.states) if (id.indexOf("event.") === 0) remember(id, now);
+    }
+    function handleEvent(id, now) {
+        if (!enabled_ || id.indexOf("event.") !== 0) return;
+        // Observe every timestamp, including ignored subtypes: an attribute-only change must
+        // never reclassify the same event into a new popup.
+        var t = remember(id, now);
+        if (isNaN(t) || now - t > 60000) return;
+        var kind = kindOf(id); if (!kind) return;
+        var cam = cameraFor(id); if (!cam) { console.log("doorbell: no camera for " + id); return; }
+        // The new person alerts never steal an open doorbell (or manual camera) view.
+        // Repeated detections do not extend the original timeout. A new ring may replace
+        // a person alert, but the original same-camera behavior remains unchanged.
+        if (active && (camera === cam || kind === "person")) return;
+        open(cam, eventTitle(id, kind), eventLabel(kind) + " · "
+                + Qt.formatTime(new Date(t), "h:mm AP"), true, kind);
     }
 
     function camUrl() {
@@ -177,25 +234,27 @@ Rectangle {
         if (img.status === Image.Error) { console.log("doorbell: image failed for " + camera); Ha.stillFailed(camera); }
         if (img.status === Image.Ready && img !== (frontIsA ? imgA : imgB)) frontIsA = (img === imgA);
     }
-    function open(cam, t, sub, wake) {
-        camera = cam || ""; title = t; subtitle = sub;
+    function open(cam, t, sub, wake, kind) {
+        camera = cam || ""; title = t; subtitle = sub; activeKind = kind || "manual";
         console.log("doorbell: showing " + cam + " (" + t + ", " + sub + ")");
         imgA.source = ""; imgB.source = ""; frontIsA = false;
         resetZoom();
         lockButton.reset();
         live = liveUrl(camera);
         stopVideo();
-        if (live) { console.log("doorbell: live " + masked(live)); videoStart.start(); }
+        // Never log stream addresses: userinfo, paths and query strings may all be credentials.
+        if (live) { console.log("doorbell: live camera " + camera); videoStart.start(); }
         active = true;
         load();
         closeTimer.interval = secs * 1000; closeTimer.restart();
         if (wake) {                                  // same as a touch: the display manager wakes up
             var x = new XMLHttpRequest();
+            x.onreadystatechange = function () { Ha.answered(x); };
             x.open("POST", "http://127.0.0.1:8765/wake"); x.setRequestHeader("X-Kiosk", "1"); x.send("{}");
         }
     }
     function close() {
-        active = false; closeTimer.stop(); imgA.source = ""; imgB.source = "";
+        active = false; activeKind = ""; closeTimer.stop(); imgA.source = ""; imgB.source = "";
         stopVideo(); live = "";
     }
     function resetZoom() { stage.scale = 1; stage.x = 0; stage.y = 0; }
@@ -206,18 +265,8 @@ Rectangle {
 
     Connections {
         target: Ha
-        function onEntityUpdated(id) {
-            if (!db.enabled_ || id.indexOf("event.") !== 0) return;
-            var kind = db.kindOf(id); if (!kind) return;
-            var s = Ha.get(id); if (!s) return;
-            var t = Date.parse(s.state);                       // event entities: state = time of the event
-            if (isNaN(t) || Date.now() - t > 60000 || db.lastSeen[id] === s.state) return;
-            db.lastSeen[id] = s.state;
-            var cam = db.cameraFor(id); if (!cam) { console.log("doorbell: no camera for " + id); return; }
-            if (db.active && db.camera === cam) return;
-            db.open(cam, db.niceName(id), (kind === "motion" ? "Motion" : "Doorbell") + " · "
-                    + Qt.formatTime(new Date(t), "h:mm AP"), true);
-        }
+        function onEntityUpdated(id) { db.handleEvent(id, Date.now()); }
+        function onStatesLoaded() { db.seedEvents(); }
     }
     // Brilliant's own Ring integration (read through the bridge): doorbell presses and alarm mode.
     // The bridge has already woken the screen when a press arrives.
@@ -231,7 +280,7 @@ Rectangle {
     function pollRing() {
         var x = new XMLHttpRequest();
         x.onreadystatechange = function () {
-            if (x.readyState !== XMLHttpRequest.DONE || x.status !== 200) return;
+            if (!Ha.answered(x) || x.status !== 200) return;
             var r; try { r = JSON.parse(x.responseText); } catch (e) { return; }
             Panel.ringAlarm = r.alarm;
             if (JSON.stringify(r.security || null) !== JSON.stringify(Panel.security)) Panel.security = r.security || null;
@@ -240,7 +289,7 @@ Rectangle {
             if (db.ringSeq >= 0 && r.seq !== db.ringSeq && r.doorbell && db.enabled_) {
                 var cam = Panel.cameraForName(r.doorbell.name);
                 if (!(db.active && db.camera === cam))          // the HA event may have opened it already
-                    db.open(cam, r.doorbell.name, "Doorbell · " + Qt.formatTime(new Date(r.doorbell.ts * 1000), "h:mm AP"), false);
+                    db.open(cam, r.doorbell.name, "Doorbell · " + Qt.formatTime(new Date(r.doorbell.ts * 1000), "h:mm AP"), false, "doorbell");
                 if (!cam) console.log("doorbell: no HA camera found for '" + r.doorbell.name + "'");
             }
             db.ringSeq = r.seq;
@@ -277,7 +326,8 @@ Rectangle {
             MediaPlayer {
                 id: player
                 autoLoad: false
-                onError: console.log("doorbell: live video error: " + errorString)
+                // Backend errorString may contain the full credential-bearing URI.
+                onError: console.log("doorbell: live video error (" + player.error + ")")
                 onPlaybackStateChanged: console.log("doorbell: live state " + playbackState)
             }
             VideoOutput {
@@ -370,7 +420,7 @@ Rectangle {
     LockButton {
         id: lockButton
         anchors { right: parent.right; bottom: parent.bottom; margins: 14 * Theme.u }
-        door: db.title; shown: db.active
+        door: db.title; shown: db.active && db.activeKind !== "person" && db.activeKind !== "detection"
         onUsed: closeTimer.restart()
     }
 }
