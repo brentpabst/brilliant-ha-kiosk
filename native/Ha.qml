@@ -116,7 +116,7 @@ Item {
         }
         send({ type: "camera/stream", entity_id: entityId, format: "hls" }, function (r) {
             if (r.success && r.result && r.result.url) _warm[entityId] = r.result.url;
-            else console.log("ha: no stream for " + entityId + ": " + JSON.stringify(r.error));
+            else console.log("ha: no stream for " + entityId); // errors may contain signed stream URLs
         });
     }
 

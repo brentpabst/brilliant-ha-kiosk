@@ -24,6 +24,7 @@ the Wyoming protocol is implemented here (JSON header line + optional JSON data 
 
 Nothing is recorded to disk: mic audio only goes to Home Assistant over the socket.
 """
+import importlib.util
 import json
 import os
 import queue
@@ -48,7 +49,6 @@ def _topics():
     """The shared record of published discovery configs (ha-kiosk-common.py, next to this file)."""
     global _TOPICS
     if _TOPICS is None:
-        import importlib.util
         spec = importlib.util.spec_from_file_location(
             "ha_kiosk_common", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ha-kiosk-common.py"))
         mod = importlib.util.module_from_spec(spec)
@@ -61,6 +61,17 @@ PTT_SECS = float(ENV.get("VOICE_LISTEN_SECS", "15"))
 VERSION = "1.5.4"
 DEBUG = ENV.get("VOICE_DEBUG", "0") == "1"
 MAX_MEDIA = 8 * 1024 * 1024               # bytes; announcements are downloaded into memory
+
+def assist_timers():
+    # Load the sibling shipped in the same kiosk bundle (the panel's stdlib Python).
+    spec = importlib.util.spec_from_file_location(
+        "ha_kiosk_assist_timers", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                               "ha-kiosk-assist-timers.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    projection = mod.AssistTimers()
+    threading.Thread(target=projection.run, daemon=True).start()
+    return projection
 
 
 def log(msg):
@@ -237,6 +248,7 @@ class Satellite:
         self.state_cb = lambda s: None
         self.state = "idle"
         self.speaker = Speaker(self.set_state)
+        self.assist_timers = assist_timers()
         threading.Thread(target=self._mic_loop, daemon=True).start()
 
     def set_state(self, s):
@@ -334,6 +346,8 @@ class Satellite:
     def handle(self, conn, etype, data, payload):
         if DEBUG and etype != "audio-chunk":
             log(f"<- {etype} {json.dumps(data)[:200]} ({len(payload)} B)")
+        # Only the active run-satellite connection refreshes this panel's timer projection.
+        self.assist_timers.activity(conn)
         if etype == "describe":
             send_event(conn, "info", self.info(), lock=self.lock)
             return
@@ -343,13 +357,17 @@ class Satellite:
         if etype == "run-satellite":
             self.sock = conn
             self.running = True
+            self.assist_timers.connect(conn)
             log("Home Assistant started the satellite")
             if self.wake == "ha":
                 self.start_pipeline("wake")
             return
         if conn is not self.sock:
             return                             # a probe connection (e.g. HA checking the info)
-        if etype == "pause-satellite":
+        if etype in ("timer-started", "timer-updated", "timer-cancelled", "timer-finished"):
+            self.assist_timers.event(conn, etype, data)
+        elif etype == "pause-satellite":
+            self.assist_timers.disconnect(conn)
             self.running = False
             self._stop_stream("idle")
         elif etype == "detection":
@@ -415,6 +433,7 @@ class Satellite:
         except (OSError, ValueError) as e:
             log(f"connection: {e}")
         finally:
+            self.assist_timers.disconnect(conn)
             if self.sock is conn:
                 self.sock = None
                 self.running = False

@@ -388,6 +388,22 @@ active subscription; without one, use local add-ons such as Whisper or Speech-to
   This needs a wake-word engine in HA (for example the openWakeWord add-on, set as the pipeline's
   wake word), and it sends room audio over the LAN continuously.
 
+**Assist timer display.** With voice enabled, timers started for this panel's Wyoming
+device appear automatically under the clock/weather hero on the first native page (at the
+top of a page without a hero). The list is hidden when empty and shows names, countdowns and
+paused timers; start/update/cancel/finish events come only from this panel's existing Wyoming
+connection. Use Assist to adjust or cancel timers. This is a read-only display, not a new
+Home Assistant integration, global timer listener or a new alarm sound. Other devices' timers
+and scheduled conversation commands without a satellite timer are not displayed.
+
+The voice daemon keeps only an in-memory projection and a private, atomic runtime snapshot
+for the native UI; an ordinary UI restart resumes the countdown while voice stays connected.
+Wyoming does not replay active timers after a disconnected or restarted voice service, so
+the display intentionally clears uncertain timers when the connection is lost (including
+mute or a silent connection timeout). A fresh scoped update can restore a timer's remaining
+time but does not supply its original name or duration. Home Assistant continues to own its
+timers independently. There is no durable timer list, global polling, or extra HA entity.
+
 **Microphone.** The far-field mics are ALSA card 2 (16 kHz, two nearly identical channels), shared
 through Brilliant's `dsnoop`, so the satellite runs alongside Brilliant's own listener. Measured on a
 panel in a quiet room: about −88 dBFS between words, normal speech across the room around −60 to
@@ -600,8 +616,14 @@ at the time of writing; this is one of the reasons the project builds on Brillia
 * **Doorbell pop-up:** a press wakes the panel (also at night) and shows that door's camera for 45 s
   (`DOORBELL`, `DOORBELL_SECS`). `DOORBELL=0` turns pop-ups off; `DOORBELL_MOTION=1` also pops up
   on camera motion events; `DOORBELL_CAMERAS` pairs doorbell event entities with cameras when the
-  names do not match (`event.front_door_ding=camera.front_door_live_view,...`). Camera tiles from
-  any Home Assistant camera work the same way (section 3).
+  names do not match (`event.front_door_ding=camera.front_door_live_view,...`). To react only to
+  one type of a multi-type HA event, append its exact `event_type` after a colon, e.g.
+  `event.front_door_ding:ring=camera.front_door_live_view,event.side_smart_detection:person=camera.side_door`.
+  These explicit person alerts work with `DOORBELL_MOTION=0` (no generic motion pop-ups).
+  A ring can replace a person alert; person alerts never replace an open camera and repeated
+  detections do not extend the display timeout. Tap X to close manually. Old events are not
+  replayed when the panel reconnects. Camera tiles from any Home Assistant camera work the
+  same way (section 3).
 * **Lock button on the pop-up:** when one of the locks above has the doorbell's name ("Garage" and
   "Garage lock"), the pop-up shows its state and a button: one tap locks, two taps unlock.
   `DOORBELL_LOCKS` pairs names that do not match (`Front Door=Hallway lock,...`). It is hidden when
@@ -1051,7 +1073,7 @@ is `/etc/ha-kiosk/kiosk.env`, with the saved copy `ha-kiosk-setup` rebuilds it f
 | `PANEL_GROUP` | — | Group (unit) this panel belongs to; adds `.private/<group>.group.env` as a settings layer and limits the intercom to the group. Set it in `.private/<panel>.kiosk.env` |
 | `ALLOW_MIC` / `ALLOW_CAMERA` | `1` / `1` | `0` locks this project's microphone / camera features. A `0` in any settings layer wins |
 | `DOORBELL` / `DOORBELL_SECS` / `DOORBELL_MOTION` | `1` / `45` / `0` | Doorbell pop-up on/off, how long it stays, and whether camera motion also pops up |
-| `DOORBELL_CAMERAS` | — (matched by name) | Explicit doorbell-to-camera pairs, `event.x=camera.y,...` |
+| `DOORBELL_CAMERAS` | — (matched by name) | Explicit event-to-camera pairs, `event.x=camera.y,...`. Optional exact event subtype: `event.x:person=camera.y` |
 | `DOORBELL_LOCKS` | — (matched by name) | Doorbell-to-lock pairs for the pop-up's lock button, `Doorbell name=Lock name,...` |
 | `CAMERA_LIVE` | — | H.264 RTSP streams for live video, `camera.x=rtsp://host:port/path,...`. Write spaces, quotes, `!` and brackets in an address %-encoded. CuboAI cameras with the H.264 transcode on are found automatically |
 | `CAMERA_LIVE_ON` | `1` | `0` = full-screen cameras show stills only |

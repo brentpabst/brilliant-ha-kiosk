@@ -7,6 +7,12 @@ Flickable {
     property var spec: ({})
     property var weatherEntity: ""
     property var insideEntity: ""
+    property var assistTimers: []
+    readonly property int heroIndex: {
+        var sections = spec.sections || [];
+        for (var i = 0; i < sections.length; i++) if (sections[i].type === "hero") return i;
+        return -1;
+    }
     contentWidth: width
     contentHeight: body.height + 24 * Theme.u
     clip: true
@@ -43,6 +49,11 @@ Flickable {
         width: parent.width - 2 * Theme.gap
         spacing: 18 * Theme.u
 
+        AssistTimers {
+            width: body.width
+            timers: page.heroIndex < 0 ? page.assistTimers : []
+        }
+
         Repeater {
             model: page.spec.sections || []
             Column {
@@ -58,6 +69,10 @@ Flickable {
                     visible: active
                     sourceComponent: Hero { weatherEntity: page.weatherEntity; insideEntity: page.insideEntity }
                     onLoaded: item.width = Qt.binding(function () { return width; })
+                }
+                AssistTimers {
+                    width: parent.width
+                    timers: index === page.heroIndex ? page.assistTimers : []
                 }
                 Label { visible: !!sec.s.title; text: (sec.s.title || "").toUpperCase(); size: Theme.custom ? 13 : 15; color: Theme.textDim; font.weight: Font.DemiBold; font.letterSpacing: Theme.custom ? Theme.u * 0.7 : 0; leftPadding: 4 * Theme.u }
                 Flow {
