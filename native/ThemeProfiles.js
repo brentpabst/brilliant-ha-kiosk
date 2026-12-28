@@ -54,7 +54,7 @@ function select(env, read) {
     if(id==="stock" || !validId(id)) return {id:"stock",mode:"dark",profile:stock};
     try {
         var p=JSON.parse(read(id));
-        if(validate(p)) return {id:id,mode:request.mode==="light"||request.mode==="dark"?request.mode:p.defaultMode,profile:p};
+        if(validate(p)) return {id:id,mode:request.mode==="light"||request.mode==="dark"?request.mode:"auto",profile:p};
     } catch(e) {}
     return {id:"stock",mode:"dark",profile:stock};
 }

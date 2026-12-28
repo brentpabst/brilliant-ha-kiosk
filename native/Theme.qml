@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick 2.15
 import "ThemeProfiles.js" as Profiles
+import "ThemeAuto.js" as Auto
 
 QtObject {
     // 1 "u" = one CSS-ish pixel on a 360-wide layout; set from the screen width at startup.
@@ -18,6 +19,9 @@ QtObject {
     property string profileId: "stock"
     property string profileBase: ""
     property string mode: "dark"
+    property string requestedMode: "dark"
+    property var autoState: null
+    property var autoSettings: null
     property var profile: Profiles.stock
     readonly property bool custom: profile.style === "semantic"
     readonly property var palette: profile.palette[mode] || profile.palette.dark
@@ -41,8 +45,29 @@ QtObject {
             return reader(base + "profile.json");
         });
         profileBase=result.id==="stock" ? "" : base;
-        profileId=result.id;mode=result.mode;profile=result.profile;
+        profileId=result.id;profile=result.profile;
+        requestedMode=result.mode;autoSettings=result.id==="stock" ? null : Auto.settings(env);autoState=null;
+        mode=requestedMode==="auto" ? Auto.clockMode(autoSettings,new Date(),profile.defaultMode) : requestedMode;
         console.log("native theme: " + profileId + "/" + mode);
+    }
+    function appearanceSettings(env, overrides) {
+        if(!custom)return; // Stock profile never reads or changes automatic appearance state.
+        var cfg=Auto.settings(env+"\n"+overrides);
+        if(requestedMode!==cfg.requested) {
+            requestedMode=cfg.requested;autoState=null;
+            if(requestedMode!=="auto") mode=requestedMode;
+        }
+        // Changes in sensor, schedule or source restart the debounce without changing UI settings.
+        if(JSON.stringify(autoSettings)!==JSON.stringify(cfg)) autoState=null;
+        autoSettings=cfg;
+    }
+    function refreshAppearance(connected, sensor, sun, date) {
+        if(!custom||requestedMode!=="auto")return;
+        autoState=Auto.step(autoState,autoSettings,connected,sensor,sun,date,profile.defaultMode);
+        if(mode!==autoState.mode) {
+            mode=autoState.mode;
+            console.log("native theme: "+profileId+"/"+mode+" ("+autoState.source+")");
+        }
     }
     readonly property color bg: palette.bg
     readonly property color card: palette.card

@@ -1,0 +1,34 @@
+/* Deterministic native automatic appearance policy checks. */
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const c=vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../native/ThemeAuto.js"),"utf8").replace(/^\.pragma library\s*/m,""),c);
+let count=0;
+function check(name,fn){fn();count++;console.log("PASS",name);}
+const noon=new Date(2026,11,28,12,0),night=new Date(2026,11,28,23,0);
+const date=(ms)=>new Date(noon.getTime()+ms);
+const sun=(v)=>({state:v>=0?"above_horizon":"below_horizon",attributes:{elevation:v}});
+const lux=(v,unit="lx")=>({state:v,attributes:{unit_of_measurement:unit}});
+const cfg=c.settings("LIGHT_SENSOR=sensor.demo_lux");
+check("default config reuses dim thresholds",()=>{assert.equal(cfg.requested,"auto");assert.equal(cfg.source,"auto");assert(cfg.luxDark>19&&cfg.luxDark<20);assert(cfg.luxLight>76&&cfg.luxLight<77);});
+check("day/night local fallback and exact boundaries",()=>{assert.equal(c.clockMode(cfg,noon),"light");assert.equal(c.clockMode(cfg,night),"dark");assert.equal(c.clockMode(cfg,new Date(2026,11,28,7,0)),"light");assert.equal(c.clockMode(cfg,new Date(2026,11,28,19,0)),"dark");});
+check("custom schedule including midnight wrap",()=>{const z=c.settings("KIOSK_THEME_DAY_START=18:00\nKIOSK_THEME_NIGHT_START=06:00");assert.equal(c.clockMode(z,night),"light");assert.equal(c.clockMode(z,noon),"dark");});
+check("manual override parsed and invalid values fall back",()=>{assert.equal(c.settings("KIOSK_THEME_MODE=dark").requested,"dark");assert.equal(c.settings("KIOSK_THEME_MODE=light").requested,"light");assert.equal(c.settings("KIOSK_THEME_MODE=broken").requested,"auto");});
+check("valid lux preferred over sun and accepts zero",()=>{assert.equal(c.choose(cfg,true,lux("0"),sun(30),noon,"light").mode,"dark");assert.equal(c.choose(cfg,true,lux("150"),sun(-20),night,"dark").mode,"light");});
+check("lux deadband holds previous appearance",()=>{assert.equal(c.choose(cfg,true,lux("45"),sun(30),noon,"dark").mode,"dark");assert.equal(c.choose(cfg,true,lux("45"),sun(-20),night,"light").mode,"light");});
+for(const value of ["", "unavailable", "unknown","-2","NaN","Infinity","45abc",null])check("invalid lux "+String(value)+" falls back to sun",()=>assert.equal(c.choose(cfg,true,lux(value),sun(30),noon,"dark").source,"sun"));
+check("wrong or missing unit rejected",()=>{assert.equal(c.luxValue(lux(50,"W")),null);assert.equal(c.luxValue({state:50,attributes:{}}),null);});
+check("invalid and disconnected sun falls back to local clock",()=>{assert.equal(c.choose(cfg,true,null,{state:"unavailable",attributes:{elevation:5}},night,"light").mode,"dark");assert.equal(c.choose(cfg,false,lux(300),sun(30),night,"light").source,"clock");});
+check("solar band and over-horizon day/night transitions",()=>{const d=c.settings("KIOSK_THEME_AUTO_SOURCE=sun");assert.equal(c.choose(d,true,lux(300),sun(-5),noon,"light").mode,"dark");assert.equal(c.choose(d,true,lux(0),sun(11),night,"dark").mode,"light");assert.equal(c.choose(d,true,lux(0),sun(0),noon,"dark").mode,"dark");});
+check("clock source ignores valid sensor and sun",()=>{const d=c.settings("KIOSK_THEME_AUTO_SOURCE=clock");assert.equal(c.choose(d,true,lux(0),sun(-20),noon,"dark").mode,"light");});
+check("bad/inverted thresholds and invalid schedule use safe defaults",()=>{const d=c.settings("LUX_DARK=400\nLUX_BRIGHT=2\nSUN_DARK_ELEV=50\nSUN_BRIGHT_ELEV=-12\nKIOSK_THEME_DAY_START=19:00");assert.equal(d.luxDark,cfg.luxDark);assert.equal(d.sunDark,-4);assert.equal(d.day,420);});
+check("last settings assignment wins",()=>assert.equal(c.settings("KIOSK_THEME_MODE=auto\nKIOSK_THEME_MODE=light").requested,"light"));
+check("first connected source can correct initial clock immediately",()=>{let state=c.initial(cfg,false,null,null,noon);assert.equal(state.mode,"light");state=c.step(state,cfg,true,lux(0),sun(30),date(1));assert.equal(state.mode,"dark");});
+check("ambient spike resets before debounce",()=>{let s=c.initial(cfg,true,lux(150),sun(30),noon);s=c.step(s,cfg,true,lux(0),sun(30),date(1000));assert.equal(s.mode,"light");s=c.step(s,cfg,true,lux(0),sun(30),date(29999));assert.equal(s.mode,"light");s=c.step(s,cfg,true,lux(150),sun(30),date(30000));assert.equal(s.pending,"");assert.equal(s.mode,"light");});
+check("sustained lux transitions and fallback are debounced",()=>{let s=c.initial(cfg,true,lux(0),sun(30),noon);s=c.step(s,cfg,true,lux(150),sun(30),date(1000));s=c.step(s,cfg,true,lux(150),sun(30),date(30999));assert.equal(s.mode,"dark");s=c.step(s,cfg,true,lux(150),sun(30),date(31000));assert.equal(s.mode,"light");s=c.step(s,cfg,true,lux("unavailable"),sun(-10),date(32000));assert.equal(s.mode,"light");s=c.step(s,cfg,true,lux("unavailable"),sun(-10),date(62000));assert.equal(s.mode,"dark");});
+check("reconnect does not bypass debounce after first data",()=>{let s=c.initial(cfg,true,lux(150),sun(20),noon);s=c.step(s,cfg,false,null,null,night);s=c.step(s,cfg,true,lux(0),sun(-20),new Date(night.getTime()+1000));assert.equal(s.mode,"light");});
+check("backwards clock jump restarts pending window",()=>{let s=c.initial(cfg,true,lux(150),sun(20),noon);s=c.step(s,cfg,true,lux(0),sun(20),date(1000));s=c.step(s,cfg,true,lux(0),sun(20),date(500));assert.equal(s.since,date(500).getTime());assert.equal(s.mode,"light");});
+console.log(count+" native automatic appearance cases passed");

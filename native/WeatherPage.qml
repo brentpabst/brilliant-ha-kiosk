@@ -194,6 +194,7 @@ Rectangle {
                 Label { x: 12 * Theme.u; y: 8 * Theme.u; size: 12; color: Theme.textDim; text: "NEXT 24 HOURS · drag to preview the sky" }
                 Canvas {
                     id: chart
+                    Connections { target: Theme; function onModeChanged() { chart.requestPaint(); } }
                     anchors { fill: parent; topMargin: 30 * Theme.u; bottomMargin: 22 * Theme.u; leftMargin: 14 * Theme.u; rightMargin: 14 * Theme.u }
                     property var pts: wp.hourly
                     property int mark: wp.sel

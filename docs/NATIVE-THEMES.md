@@ -7,9 +7,15 @@ Native QML does not inherit Home Assistant CSS or dashboard themes. The built-in
 Through the normal kiosk settings editor or setup configuration, set:
 ```
 KIOSK_THEME=harborline
-KIOSK_THEME_MODE=dark
+KIOSK_THEME_MODE=auto
 ```
-Use `light` for the light palette, and `stock` to return to the original appearance. The setting is per-panel and applied with the normal UI restart (the linked display, bridge and slider services follow that restart). It does not alter Home Assistant's selected theme or affect web mode. `WEATHER_FX=off|sky|full` still governs artwork and motion: off hides native art, sky remains still, full animates. Unknown profiles, malformed JSON, unsafe asset paths, or unsupported schema versions fall back to stock. An invalid mode falls back to the selected profile's default (the setup tool rejects invalid configured values).
+Use `auto` (the default for every non-stock profile) for automatic switching, or force `light` or `dark`. Use `KIOSK_THEME=stock` to return to the exact original appearance. The setting is per-panel and applied with the normal UI restart (the linked display, bridge and slider services follow that restart). It does not alter Home Assistant's selected theme or affect web mode. `WEATHER_FX=off|sky|full` still governs artwork and motion: off hides native art, sky remains still, full animates. Unknown profiles, malformed JSON, unsafe asset paths, or unsupported schema versions fall back to stock. An invalid mode falls back to auto (the setup tool rejects invalid configured values).
+
+## Automatic light and dark appearance
+
+The default `KIOSK_THEME_AUTO_SOURCE=auto` uses the existing per-panel `LIGHT_SENSOR` (configured HA illuminance entity, units lx or lux). The Brilliant's faceplate sensor is not a usable lux source; as with smart dimming, use an actual room illuminance sensor in HA if available. No separate HTTP requests or backlight settings are changed. Only the connected HA WebSocket state cache is read. Invalid, unknown, unavailable, disconnected, non-numeric, negative or wrong-unit lux values fall back to HA `sun.sun` elevation; if that is missing/invalid, use the panel clock (the same local time shown by its clock).
+
+Use `KIOSK_THEME_AUTO_SOURCE=sun` to ignore lux and follow solar elevation; `clock` uses only `KIOSK_THEME_DAY_START=07:00` and `KIOSK_THEME_NIGHT_START=19:00`. Adjust both in local HH:MM to your preference. When the selected source is valid, the existing `LUX_DARK` and `LUX_BRIGHT` backlight endpoints establish a logarithmic theme hysteresis band at one-third and two-thirds between them (defaults ~20 lx dark and ~77 lx light); `SUN_DARK_ELEV` and `SUN_BRIGHT_ELEV` are the separate solar transition thresholds. In either deadband, keep the last appearance. Following the initial time estimate and first valid HA data, new appearance candidates must persist for at least 30 seconds; brief spikes or unavailable/recovery events do not flap the theme. The native UI updates live via HA state changes and its existing five-second settings timer. A manually forced mode wins immediately; no theme logic runs in stock mode. Automatic appearance does not change display sleep/wake or smart dimming behavior.
 
 ## Create another profile
 

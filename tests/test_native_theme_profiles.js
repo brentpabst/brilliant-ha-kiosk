@@ -19,7 +19,7 @@ check("stock exact default, ignores light request", () => {
   assert.equal(result.profile.geometry.cardRadius,18);assert.equal(result.profile.typography.bodyFallback,"Open Sans");
 });
 check("Harborline selects both modes", () => {
-  assert.equal(context.select("KIOSK_THEME=harborline",read).mode, "dark");
+  assert.equal(context.select("KIOSK_THEME=harborline",read).mode, "auto");
   const result=context.select('KIOSK_THEME=harborline\nKIOSK_THEME_MODE="light"',read);
   assert.equal(result.id,"harborline");assert.equal(result.mode,"light");assert.equal(result.profile.palette.light.bg,"#F5F2EA");
 });
@@ -29,7 +29,7 @@ check("missing/malformed profiles fall back safely",()=> {
   assert.equal(context.select("KIOSK_THEME=custom",()=>"{").id,"stock");
   assert.equal(context.select("KIOSK_THEME=../secret",()=>{throw Error("must not read")}).id,"stock");
 });
-check("unsupported mode uses profile default",()=>assert.equal(context.select("KIOSK_THEME=harborline\nKIOSK_THEME_MODE=auto",read).mode,"dark"));
+check("auto default and invalid mode fallback",()=> {assert.equal(context.select("KIOSK_THEME=harborline\nKIOSK_THEME_MODE=auto",read).mode,"auto");assert.equal(context.select("KIOSK_THEME=harborline\nKIOSK_THEME_MODE=invalid",read).mode,"auto");});
 for (const [label, mutate] of [
     ["missing palette role",p=>delete p.palette.dark.bg],
     ["non-hex color",p=>p.palette.dark.text="url(https://example.com)"],

@@ -37,13 +37,14 @@ Rectangle {
         text: Math.round(bar.shown * 100) + "%"
     }
     Item {
+        id: filledTextClip
         visible: Theme.custom
-        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        anchors { left: bar.left; top: bar.top; bottom: bar.bottom }
         width: bar.shown > 0 ? Math.max(bar.radius * 2, bar.width * bar.shown) : 0
         clip: true
         Label {
             x: bar.width - width - 10 * Theme.u
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: filledTextClip.verticalCenter
             size: 12; color: Theme.onAccent
             text: Math.round(bar.shown * 100) + "%"
         }

@@ -1038,7 +1038,10 @@ is `/etc/ha-kiosk/kiosk.env`, with the saved copy `ha-kiosk-setup` rebuilds it f
 | `TEXT_SCALE` | `1.0` | Text size, 0.8 to 1.6 (for example `1.25` or `1.5`). Enlarges tile names and states, headings, buttons and the tab bar; the clock, header temperature and screensaver keep their size. Also settable from the panel's **Text size** select in Home Assistant |
 | `TAB_LABELS` | `auto` | Names under the tab icons: `auto` hides them (icons only) at `TEXT_SCALE` 1.25 and up, `on` always shows them, `off` never does. Also the panel's **Tab names** select |
 | `KIOSK_THEME` | `stock` | Native appearance profile, optionally `harborline` or a local installed theme identifier. Unknown or invalid profiles safely fall back to stock. Apply with normal kiosk settings restart. |
-| `KIOSK_THEME_MODE` | profile default | Native theme appearance: `dark` or `light`. Stock appearance is unchanged. |
+| `KIOSK_THEME_MODE` | `auto` | Native theme appearance: `auto`, `dark` or `light`. Auto uses ambient light or solar elevation, with local-clock fallback; stock appearance is unchanged. |
+| `KIOSK_THEME_AUTO_SOURCE` | `auto` | `auto` prefers a valid HA `LIGHT_SENSOR`, then the HA sun, then clock. `sun` skips the sensor. `clock` uses only the local schedule. |
+| `KIOSK_THEME_DAY_START` | `07:00` | Start of light mode in panel-clock HH:MM when using clock fallback or clock-only auto. |
+| `KIOSK_THEME_NIGHT_START` | `19:00` | Start of dark mode in panel-clock HH:MM when using clock fallback or clock-only auto. |
 | `CLOCK_WEIGHT` | `light` | Thickness of the time and temperature on the screensaver: `light`, `normal`, `demibold` or `bold`. Applies within a few seconds |
 | `CLIMATE_CONTROLLER` | — | A climate entity that drives your thermostats, such as a Flair "structure" or a Keen home. Thermostat tiles then show a **Mode** chip and −/+ that go to this controller, and a **Fan** chip that goes to the thermostat itself. Room tiles keep their own setpoint and show the house mode. Empty = every tile controls its own entity. |
 | `CLIMATE_THERMOSTATS` | — (auto) | Which climate entities count as thermostats for `CLIMATE_CONTROLLER`. Default: those with fan modes. Comma-separated. |
