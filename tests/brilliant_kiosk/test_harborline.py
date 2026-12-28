@@ -47,7 +47,9 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
     for release in catalog():
         assert pinned_harborline(release) == HARBORLINE_RELEASES[release.tag]
         assert release.sha256_url is None
-        assert pinned_harborline(replace(release, bundle_url="https://example.invalid/other")) is None
+        assert (
+            pinned_harborline(replace(release, bundle_url="https://example.invalid/other")) is None
+        )
         assert pinned_harborline(replace(release, tag="unknown")) is None
 
 
