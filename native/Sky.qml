@@ -3,9 +3,11 @@
 // condition and the sun phase; one 3 s cross-fade when it changes. Particles
 // (rain/snow/lightning) live in WeatherFx.qml behind a Loader so a missing
 // QtQuick.Particles module only drops the motion, never the sky.
+// With off nothing is drawn, but a tap still opens the weather page.
 // kiosk.env: WEATHER_FX=off | sky | full (default sky; full is opt-in, ~1 CPU core in bad weather).
 import QtQuick 2.15
 import "."
+import "WeatherEffects.js" as WeatherEffects
 
 Item {
     id: sky
@@ -18,11 +20,8 @@ Item {
     property real fxSize: 1               // particle/sprite scale (bigger on the weather page)
     property bool touchable: true         // finger blows particles; a tap emits tapped()
     signal tapped()
-    readonly property string mode: {
-        var m = /^\s*WEATHER_FX\s*=\s*"?(off|sky|full)/mi.exec(Ha.readFile("/etc/ha-kiosk/kiosk.env"));
-        return m ? m[1].toLowerCase() : "sky";
-    }
-    visible: !suppressed && mode !== "off"
+    readonly property string mode: WeatherEffects.mode(Ha.readFile("/etc/ha-kiosk/kiosk.env"))
+    visible: !suppressed // keep upstream tap-to-weather behavior even when WEATHER_FX=off
 
     // Sun phase from sun.sun: night below -6°, dawn/dusk within ±6°, else day.
     property var sun: Ha.get("sun.sun")
@@ -68,8 +67,8 @@ Item {
         radius: sky.radius
         gradient: Gradient { GradientStop { position: 0; color: topColor } GradientStop { position: 1; color: bottomColor } }
     }
-    SkyLayer { id: base }
-    SkyLayer { id: fade; opacity: 0; visible: opacity > 0 }
+    SkyLayer { id: base; visible: sky.mode !== "off" }
+    SkyLayer { id: fade; opacity: 0; visible: sky.mode !== "off" && opacity > 0 }
     SequentialAnimation {
         id: fadeIn
         NumberAnimation { target: fade; property: "opacity"; from: 0; to: 1; duration: 3000 }
@@ -80,7 +79,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         z: 3
-        enabled: sky.touchable && sky.visible
+        enabled: sky.touchable
         onPressed: if (fxLoader.item) fxLoader.item.pushAt(mouse.x - fxLoader.x, mouse.y - fxLoader.y)
         onPositionChanged: if (fxLoader.item) fxLoader.item.pushAt(mouse.x - fxLoader.x, mouse.y - fxLoader.y)
         onReleased: if (fxLoader.item) fxLoader.item.release()

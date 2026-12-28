@@ -174,6 +174,7 @@ Rectangle {
             return "detection";
         }
         if (pair) return dc === "motion" ? "motion" : "doorbell";
+        if (s && s.attributes.doorbell) return "";   // a forwarded panel press already seen by pollRing()
         return dc === "doorbell" ? "doorbell" : (dc === "motion" && motion ? "motion" : "");
     }
     function niceName(e) {
@@ -248,6 +249,7 @@ Rectangle {
         closeTimer.interval = secs * 1000; closeTimer.restart();
         if (wake) {                                  // same as a touch: the display manager wakes up
             var x = new XMLHttpRequest();
+            x.onreadystatechange = function () { Ha.answered(x); };
             x.open("POST", "http://127.0.0.1:8765/wake"); x.setRequestHeader("X-Kiosk", "1"); x.send("{}");
         }
     }
@@ -278,7 +280,7 @@ Rectangle {
     function pollRing() {
         var x = new XMLHttpRequest();
         x.onreadystatechange = function () {
-            if (x.readyState !== XMLHttpRequest.DONE || x.status !== 200) return;
+            if (!Ha.answered(x) || x.status !== 200) return;
             var r; try { r = JSON.parse(x.responseText); } catch (e) { return; }
             Panel.ringAlarm = r.alarm;
             if (JSON.stringify(r.security || null) !== JSON.stringify(Panel.security)) Panel.security = r.security || null;

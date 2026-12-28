@@ -55,7 +55,7 @@ Item {
 
         Item {
             width: parent.width
-            height: clock.height + date.height + (Theme.custom && Theme.lineWeatherArt ? 22 * Theme.u : 0) + (alarmRow.visible ? alarmRow.height + 4 * Theme.u : 0)
+            height: clockBlock.height + (Theme.custom && Theme.lineWeatherArt ? 22 * Theme.u : 0) + (alarmRow.visible ? alarmRow.height + 4 * Theme.u : 0)
                     + (lockRow.visible ? lockRow.height + 4 * Theme.u : 0)
             // BETA: animated sky behind the clock and current weather (WEATHER_FX in kiosk.env).
             Sky {
@@ -86,8 +86,17 @@ Item {
                 }
             }
             MouseArea { anchors.fill: parent; visible: Theme.lineWeatherArt; onClicked: Panel.showWeather() }
-            Label { id: clock; x: Theme.lineWeatherArt ? Theme.pad : 0; y: Theme.lineWeatherArt ? 8 * Theme.u : 0; size: Theme.lineWeatherArt ? 53 : 64; font.family: Theme.lineWeatherArt ? Theme.displayFont : Theme.font; font.weight: Theme.lineWeatherArt ? Font.Normal : Font.Light; color: hero.heroForeground ? Theme.heroText : Theme.text; text: Qt.formatTime(hero.now, "h:mm AP").replace(/\s*[AP]M$/i, "") }
-            Label { id: date; x: Theme.lineWeatherArt ? Theme.pad : 0; anchors.top: clock.bottom; size: Theme.lineWeatherArt ? 15 : 16; color: hero.heroForeground ? Theme.heroMuted : Theme.textDim; text: Qt.formatDate(hero.now, "dddd, MMMM d") }
+            Item {
+                id: clockBlock
+                x: Theme.lineWeatherArt ? Theme.pad : 0; y: Theme.lineWeatherArt ? 8 * Theme.u : 0
+                width: Theme.lineWeatherArt ? parent.width * 0.56 : parent.width
+                height: Theme.lineWeatherArt ? semanticClock.height : stockClock.height + stockDate.height
+                ClockReadout { id: semanticClock; visible: Theme.lineWeatherArt; width: parent.width; now: hero.now }
+                Label { id: stockClock; visible: !Theme.lineWeatherArt; size: 64; font.weight: Font.Light
+                        color: hero.heroForeground ? Theme.heroText : Theme.text; text: Qt.formatTime(hero.now, "h:mm AP").replace(/\s*[AP]M$/i, "") }
+                Label { id: stockDate; visible: !Theme.lineWeatherArt; anchors.top: stockClock.bottom; size: 16
+                        color: hero.heroForeground ? Theme.heroMuted : Theme.textDim; text: Qt.formatDate(hero.now, "dddd, MMMM d") }
+            }
             // Ring Alarm mode from Brilliant's own Ring integration (read-only).
             Row {
                 id: alarmRow
@@ -95,7 +104,7 @@ Item {
                 readonly property string st: a ? a.state : ""
                 readonly property color tint: st.indexOf("alarm") >= 0 ? Theme.red
                                               : (st.indexOf("armed") === 0 ? Theme.amber : Theme.green)
-                anchors { top: date.bottom; topMargin: 4 * Theme.u; left: parent.left; leftMargin: Theme.lineWeatherArt ? Theme.pad : 0 }
+                anchors { top: clockBlock.bottom; topMargin: 4 * Theme.u; left: parent.left; leftMargin: Theme.lineWeatherArt ? Theme.pad : 0 }
                 visible: !!a && st !== "unknown"
                 spacing: 6 * Theme.u
                 width: visible ? implicitWidth : 0
@@ -114,7 +123,7 @@ Item {
             // Door locks from Brilliant's Schlage integration.
             Row {
                 id: lockRow
-                anchors { top: alarmRow.visible ? alarmRow.bottom : date.bottom; topMargin: 4 * Theme.u; left: parent.left; leftMargin: Theme.lineWeatherArt ? Theme.pad : 0 }
+                anchors { top: alarmRow.visible ? alarmRow.bottom : clockBlock.bottom; topMargin: 4 * Theme.u; left: parent.left; leftMargin: Theme.lineWeatherArt ? Theme.pad : 0 }
                 visible: Panel.locks.length > 0
                 spacing: 14 * Theme.u
                 Repeater {

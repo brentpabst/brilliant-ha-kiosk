@@ -48,9 +48,9 @@ def _run(steps: str) -> list[list[str]]:
             active = true; camera = cam; seen.push([cam, title, subtitle, kind]);
         }}
         function close() {{ active = false; camera = ""; }}
-        function event(id, type, stamp, deviceClass, name) {{
+        function event(id, type, stamp, deviceClass, name, extra) {{
             Ha.states[id] = {{state: new Date(stamp).toISOString(),
-                attributes: {{event_type: type, device_class: deviceClass, friendly_name: name}}}};
+                attributes: Object.assign({{event_type: type, device_class: deviceClass, friendly_name: name}}, extra || {{}})}};
             handleEvent(id, now);
         }}
         {chr(10).join(functions)}
@@ -139,6 +139,7 @@ Item {{
     signal entityUpdated(string id)
     signal statesLoaded()
     function get(id) {{ return states[id] || null; }}
+    function answered(x) {{ return x.readyState === XMLHttpRequest.DONE; }}
     function readFile(path) {{ return "DOORBELL_CAMERAS={MAP}\\nCAMERA_LIVE_ON=0"; }}
     function ring(cam) {{ return {{stream: ""}}; }}
     function stillEntity(cam) {{ return cam; }}
@@ -260,3 +261,35 @@ def test_stream_addresses_and_backend_error_text_are_never_logged() -> None:
     assert "function masked(" not in SOURCE
     ha = (ROOT / "native" / "Ha.qml").read_text(encoding="utf-8")
     assert 'console.log("ha: no stream for " + entityId);' in ha
+
+
+@pytest.mark.parametrize("motion", [False, True])
+def test_a_press_passed_on_by_another_panel_is_no_second_doorbell(motion: bool) -> None:
+    """Upstream forwarded-press cases, using the subtype-capable event dispatcher."""
+    events = _run(f"""
+        manual = parseMappings(""); motion = {json.dumps(motion)};
+        Ha.states["camera.front_door_live_view"] = {{state:"idle", attributes:{{}}}};
+        Ha.states["camera.bedroom_panel_ring"] = {{state:"idle", attributes:{{}}}};
+        for (var i=0;i<3;i++) {{
+            var at=now-30000+i*1000;
+            event("event.front_door_ding","ring",at,"doorbell","Front Door Ding"); close();
+            event("event.front_door_ding","ring",at,"doorbell","Front Door Ding");
+            event("event.front_door_motion","motion",at,"motion","Front Door Motion"); close();
+            event("event.bedroom_panel_ring_doorbell","press",at+500,"doorbell","Panel Doorbell",{{doorbell:"Front Door"}}); close();
+        }}
+    """)
+    expected = ["camera.front_door_live_view"] * (2 if motion else 1)
+    assert [item[0] for item in events] == expected * 3
+
+
+def test_a_panels_event_that_is_paired_with_a_camera_still_opens_it() -> None:
+    events = _run("""
+        manual = parseMappings("event.bedroom_panel_ring_doorbell=camera.hall");
+        Ha.states["camera.front_door_live_view"] = {state:"idle", attributes:{}};
+        for (var i=0;i<3;i++) {
+            var at=now-30000+i*1000;
+            event("event.front_door_ding","ring",at,"doorbell","Front Door Ding"); close();
+            event("event.bedroom_panel_ring_doorbell","press",at+500,"doorbell","Panel Doorbell",{doorbell:"Front Door"}); close();
+        }
+    """)
+    assert [item[0] for item in events] == ["camera.front_door_live_view", "camera.hall"] * 3

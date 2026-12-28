@@ -7,6 +7,7 @@ import "."
 Item {
     id: ic
     property string api: "http://127.0.0.1:10711"
+    property string press: ""                          // names one press: its release may arrive first
     property bool mic: false
     property bool talking: false
     property bool pressedDown: false
@@ -19,7 +20,7 @@ Item {
     function call(path, cb) {
         var x = new XMLHttpRequest();
         x.onreadystatechange = function () {
-            if (x.readyState !== XMLHttpRequest.DONE) return;
+            if (!Ha.answered(x)) return;
             if (x.status !== 200) { ic.mic = false; return; }
             try {
                 var s = JSON.parse(x.responseText);
@@ -33,8 +34,13 @@ Item {
         x.send();
     }
 
+    function talk(on) { call("/talk?on=" + on + "&press=" + press); }
+
     Timer { interval: ic.pressedDown || ic.talking ? 1000 : (ic.mic ? 5000 : 30000); running: true; repeat: true; triggeredOnStart: true
-            onTriggered: ic.call("/status") }
+            onTriggered: {   // only when the service is there to answer
+                if (/^\s*KIOSK_INTERCOM\s*=\s*["']?1/m.test(Ha.readFile("/etc/ha-kiosk/kiosk.env"))) ic.call("/status");
+                else ic.mic = false;
+            } }
 
     Rectangle {
         id: btn
@@ -47,9 +53,9 @@ Item {
                color: ic.talking || ic.pressedDown ? "white" : Theme.textDim }
         MouseArea {
             anchors.fill: parent
-            onPressed: { ic.pressedDown = true; ic.call("/talk?on=1"); }
-            onReleased: { ic.pressedDown = false; ic.call("/talk?on=0"); }
-            onCanceled: { ic.pressedDown = false; ic.call("/talk?on=0"); }
+            onPressed: { ic.pressedDown = true; ic.press = Date.now() + "-" + Math.random(); ic.talk(1); }
+            onReleased: { ic.pressedDown = false; ic.talk(0); }
+            onCanceled: { ic.pressedDown = false; ic.talk(0); }
         }
     }
     Label {

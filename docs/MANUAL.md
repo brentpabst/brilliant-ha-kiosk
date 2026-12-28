@@ -1010,6 +1010,15 @@ The **`ha-kiosk-display`** service owns the screen:
   state: `CPU_AWAKE_GOV`, `CPU_IDLE_GOV`, `CPU_SLEEP_GOV`), and a 256 MB swap file (`SWAP_MB`)
   guards against running out of memory.
 
+Native semantic themes use their own display and body fonts for the clock, date and temperature.
+Harborline shares the desktop header clock hierarchy on Home and its screensaver: uppercase date
+above the large time, with small seconds and AM/PM stacked alongside. The clock fits its available
+space without displacing the weather. Both screens preserve their existing wake behavior. They use
+matching line-art weather when supported. The photo slideshow keeps a soft lower dark scrim
+for readability in either appearance mode; if no photo loads, the current theme's solid palette
+is used. `SCREENSAVER_WEATHER=0` still hides weather and `WEATHER_FX` still controls the artwork;
+stock theme screensavers retain the original appearance.
+
 **Choosing the photos.** Your own photos always win. As soon as there are any, only they are shown:
 
 1. **From your computer**: put JPEG/PNG files in `.private/photos/` and run `scripts/install.sh`.
@@ -1071,7 +1080,7 @@ is `/etc/ha-kiosk/kiosk.env`, with the saved copy `ha-kiosk-setup` rebuilds it f
 | `SECURITY_ACCESS` | `control` | `control`, `view` (status only) or `off` (no Security tab, alarm, locks or doorbell pop-up) on this panel. See 2.13 |
 | `SECURITY_DEVICES` | — (all) | Comma-separated device names this panel may see and control (case-insensitive); `alarm` includes the Ring Alarm |
 | `PANEL_GROUP` | — | Group (unit) this panel belongs to; adds `.private/<group>.group.env` as a settings layer and limits the intercom to the group. Set it in `.private/<panel>.kiosk.env` |
-| `ALLOW_MIC` / `ALLOW_CAMERA` | `1` / `1` | `0` locks this project's microphone / camera features. A `0` in any settings layer wins |
+| `ALLOW_MIC` / `ALLOW_CAMERA` | `1` / `1` | `0` locks this project's microphone / camera features. Anything else that is not a plain yes (`1`, `on`, `true`, `yes`) locks too. A `0` in any settings layer wins |
 | `DOORBELL` / `DOORBELL_SECS` / `DOORBELL_MOTION` | `1` / `45` / `0` | Doorbell pop-up on/off, how long it stays, and whether camera motion also pops up |
 | `DOORBELL_CAMERAS` | — (matched by name) | Explicit event-to-camera pairs, `event.x=camera.y,...`. Optional exact event subtype: `event.x:person=camera.y` |
 | `DOORBELL_LOCKS` | — (matched by name) | Doorbell-to-lock pairs for the pop-up's lock button, `Doorbell name=Lock name,...` |
@@ -1376,7 +1385,7 @@ file first.
 | **Layout doesn't update** when you save in HA | Check `LAYOUT_DASHBOARD` and that the token is valid. Admin rights are not needed, even for an admin-only dashboard. The log shows `no live layout updates` if the subscription was refused. |
 | A tile shows **Unavailable** | The entity ID in the layout doesn't exist in HA, or the device is offline. |
 | An icon is **blank** | Use a Material Design icon name (`mdi:…`). Others aren't in the icon font. |
-| **Gestures don't control the light** | Set `LOAD_ENTITY`. Check the bridge: `systemctl status ha-kiosk-bridge`, then `wget -qO- http://127.0.0.1:8765/load` on the panel. |
+| **Gestures don't control the light** | Set `LOAD_ENTITY`. Check the bridge: `systemctl status ha-kiosk-bridge`, then `wget -qO- http://127.0.0.1:8765/load` on the panel. `{"load": false}` means that it has no wired load that can be switched. |
 | **Three-finger volume** does nothing | Set `ROOM_SPEAKERS` to your Sonos `media_player` entity IDs. |
 | **Motion wake** never fires | Brilliant's motion detection may be off on your panel. Check with `tools/brilliant_bus.py get faceplate_peripheral`. Use `MOTION_WAKE=off` if it misfires. |
 | **Screensaver shows the wrong photos** | Add your own (`.private/photos/` or HA **Media → My media**); then only yours are shown. `journalctl -u ha-kiosk-display` says which source is in use, e.g. `54 screensaver photos (Brilliant app photos)`. |
