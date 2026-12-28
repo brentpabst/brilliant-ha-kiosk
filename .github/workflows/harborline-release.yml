@@ -1,0 +1,65 @@
+# Explicit fork-only release of bytes already independently pinned by the HA integration.
+name: Harborline trial release
+"on":
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Reviewed Harborline panel bundle
+        type: choice
+        options:
+          - v1.7.7-harborline.1
+        default: v1.7.7-harborline.1
+        required: true
+      publish:
+        description: Publish the verified prerelease (unchecked = verify only)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: harborline-release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'brentpabst/brilliant-ha-kiosk' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    name: Rebuild and verify reviewed panel bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rebuild exact reviewed source and compare independent pin
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python3 scripts/harborline-release.py build "$TAG"
+      - name: Save verified release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harborline-verified-assets
+          path: dist/harborline-release/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: inputs.publish && github.repository == 'brentpabst/brilliant-ha-kiosk' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    name: Publish only the exact verified prerelease
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Retrieve verified assets from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: harborline-verified-assets
+          path: dist/harborline-release/
+      - name: Reverify local and existing remote assets; publish verified draft
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/harborline-release.py publish "$TAG"
