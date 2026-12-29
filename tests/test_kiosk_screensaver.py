@@ -26,6 +26,7 @@ import QtQuick 2.15
 Item {
     property string env: "KIOSK_THEME=harborline\\nKIOSK_THEME_MODE=light\\nWEATHER_FX=off"
     property string photoPath: ""
+    property bool connected: true
     property var states: ({ "weather.test": {state: "partlycloudy", attributes: {temperature: 63}},
                             "sun.sun": {state: "above_horizon", attributes: {elevation: 10}} })
     signal entityUpdated(string id)
@@ -46,6 +47,14 @@ Item {
     property bool passed: false
     property string failure: ""
     function check(ok, message) { if (!ok && !failure) failure = message; }
+    function findByName(item, name) {
+        if (item.objectName === name) return item;
+        for (var i=0; i<item.children.length; i++) {
+            var found=findByName(item.children[i],name);
+            if(found) return found;
+        }
+        return null;
+    }
     Screensaver { id: ss; anchors.fill: parent; weatherEntity: "weather.test" }
     ClockReadout { id: clock; opacity: 0; width: 312; preferredSize: 58; now: new Date(2026,11,28,12,59,59) }
     Component.onCompleted: Qt.callLater(run)
@@ -56,6 +65,7 @@ Item {
         check(clock.fit <= 1 && clock.stackPixels === clock.mainPixels * 0.38 && clock.height > 0, "clock fit");
         clock.now = new Date(2026,11,29,0,0,0);
         check(clock.timeText === "12:00" && clock.secondsText === ":00" && clock.periodText === "AM", "midnight clock");
+        Ha.statesLoaded();
         ss.active = true;
         check(!ss.hasPhoto && ss.displayText === Theme.text && ss.color === Theme.bg, "solid light fallback");
         check(ss.validWeather && ss.validLowHigh && ss.effectMode === "off", "weather settings");
@@ -84,6 +94,47 @@ Item {
             Ha.photoPath=""; Ha.env += "\\nSCREENSAVER_WEATHER=0"; ss.active=true;
             check(!ss.showWeather && !ss.validWeather && !ss.hasPhoto, "weather disabled");
             ss.active=false;
+            Ha.env = "KIOSK_THEME=harborline\\nWEATHER_FX=full\\nSCREENSAVER_NWS_ENTITY=sensor.alerts\\nSCREENSAVER_LIGHTNING_TIME=sensor.last_strike\\nSCREENSAVER_LIGHTNING_DISTANCE=sensor.strike_distance\\nSCREENSAVER_STATION_ONLINE=binary_sensor.station_online";
+            Ha.states["weather.test"] = {state:"partlycloudy",attributes:{temperature:63.4}};
+            var alert = {ID:"flood",Event:"Flood Watch",Status:"Actual",Severity:"Severe",Certainty:"Possible",
+                Onset:"2026-12-27T13:00:00-05:00",Expires:"2026-12-27T07:00:00-05:00",Ends:"2026-12-28T07:00:00-05:00"};
+            Ha.states["sensor.alerts"] = {state:"1",attributes:{Alerts:[alert]}};
+            Ha.states["sensor.last_strike"] = {state:"2026-12-27T12:45:00-05:00"};
+            Ha.states["sensor.strike_distance"] = {state:"4.2",attributes:{unit_of_measurement:"mi"}};
+            Ha.states["binary_sensor.station_online"] = {state:"on"};
+            ss.active=true;
+            ss.now=new Date("2026-12-27T12:59:59-05:00");
+            check(ss.alertRowsData.length===1 && ss.alertRowsData[0].title==="Lightning Nearby","future watch suppressed while lightning visible");
+            ss.now=new Date("2026-12-27T13:00:00-05:00");
+            check(ss.alertRowsData.length===2 && ss.alertRowsData[0].title==="Flood Watch","watch starts on existing clock tick");
+            check(ss.endLabel(ss.alertRowsData[0].end)==="Until Mon 7:00 AM","hazard end local day and time");
+            check(ss.alertRowsData[1].detail==="4.2 mi","unit-aware lightning detail");
+            var weather=findByName(ss,"screensaverWeather"), temp=findByName(ss,"screensaverTemperature");
+            var renderedClock=findByName(ss,"screensaverClock"), rows=findByName(ss,"screensaverAlerts");
+            check(temp.text==="63.4°","current temperature one decimal");
+            check(renderedClock.y===24*Theme.u && renderedClock.dateSize===15,"large top clock and date");
+            check(weather.y+weather.height===ss.height-24*Theme.u,"weather bottom rail inset");
+            check(rows.y>renderedClock.y+renderedClock.timeBaseline,"alerts below baseline");
+            Ha.connected=false;
+            check(ss.alertRowsData.length===0,"disconnect clears stale alerts");
+            Ha.connected=true;
+            Ha.entityUpdated("sensor.alerts");
+            check(ss.alertRowsData.length===0,"reconnect does not replay cached alerts");
+            Ha.statesLoaded();
+            check(ss.alertRowsData.length===2,"reconnect reads current HA state");
+            ss.now=new Date("2026-12-27T13:15:00-05:00");
+            check(ss.alertRowsData.length===1,"lightning ages exactly 30 min");
+            ss.now=new Date("2026-12-28T07:00:00-05:00");
+            check(ss.alertRowsData.length===0,"watch removed on hazard end");
+            ss.now=new Date("2026-12-27T13:00:00-05:00");
+            Ha.states["sensor.alerts"]={state:"0",attributes:{Alerts:[]}};
+            Ha.entityUpdated("sensor.alerts");
+            check(ss.alertRowsData.length===1 && ss.alertRowsData[0].title==="Lightning Nearby","clear state removes official alert only");
+            Ha.states["binary_sensor.station_online"]={state:"off"};
+            Ha.entityUpdated("binary_sensor.station_online");
+            check(ss.alertRowsData.length===0,"station unavailable suppresses lightning");
+            ss.active=false;
+            check(ss.alertRowsData.length===0,"wake clears cached rows");
             Theme.configure("", function(url) { return ""; });
             check(!Theme.custom && Qt.colorEqual(ss.color,"black"), "stock default preserved");
             passed=true;
@@ -112,10 +163,24 @@ QTimer.singleShot(2200,done); sys.exit(app.exec_())
         "QT_QPA_PLATFORM": "offscreen",
         "QT_QUICK_BACKEND": "software",
         "QML_XHR_ALLOW_FILE_READ": "1",
+        "TZ": "America/New_York",
     }
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", runner, str(fixture / "TestScreensaver.qml")],
         env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_native_screensaver_alert_projection_and_art_envelopes() -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is required for the pure native JavaScript tests")
+    result = subprocess.run(  # noqa: S603
+        [node, str(ROOT / "tests/test_native_screensaver.js")],
         capture_output=True,
         text=True,
         timeout=15,

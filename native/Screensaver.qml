@@ -5,11 +5,44 @@
 import QtQuick 2.15
 import "."
 import "WeatherEffects.js" as WeatherEffects
+import "ScreensaverAlerts.js" as AlertModel
+import "ScreensaverWeatherArt.js" as ArtLayout
 
 Rectangle {
     id: ss
     color: Theme.custom ? Theme.bg : "black"
     property bool active: false
+    property bool alertCacheReady: false
+    property var alertConfig: AlertModel.settings("")
+    property var alertSources: ({})
+    property var alertRowsData: []
+    function refreshAlertSources() {
+        if (!Theme.custom || !ss.active || !ss.showWeather || !Ha.connected || !ss.alertCacheReady) {
+            alertSources = ({}); alertRowsData = []; return;
+        }
+        var selected = {};
+        Object.keys(alertConfig).forEach(function(k) {
+            if (alertConfig[k]) selected[k] = Ha.get(alertConfig[k]);
+        });
+        alertSources = selected;
+        refreshAlerts();
+    }
+    function refreshAlerts() {
+        var projected = Theme.custom && ss.active && ss.showWeather
+            ? AlertModel.rows(alertSources, alertConfig, ss.now.getTime(), Ha.connected && ss.alertCacheReady) : [];
+        // The clock ticks every second; don't rebuild delegates if labels did not change.
+        if (JSON.stringify(alertRowsData) !== JSON.stringify(projected)) alertRowsData = projected;
+    }
+    function endLabel(end) {
+        if (end === null || !isFinite(end)) return "";
+        var d = new Date(end), today = new Date(ss.now.getTime());
+        today.setHours(0, 0, 0, 0);
+        var tomorrow = new Date(today.getTime()); tomorrow.setDate(today.getDate()+1);
+        var nextWeek = new Date(today.getTime()); nextWeek.setDate(today.getDate()+7);
+        var day = d < tomorrow ? "" : Qt.formatDate(d, d < nextWeek ? "ddd" : "MMM d") + " ";
+        return "Until " + day + Qt.formatTime(d, "h:mm AP");
+    }
+    onNowChanged: if (Theme.custom && ss.active && ss.showWeather) refreshAlerts()
     property int photoSecs: 15
     property var photos: []
     property int pos: 0
@@ -53,8 +86,18 @@ Rectangle {
         function onEntityUpdated(id) {
             if (ss.active && id === ss.weatherEntity) ss.w = Ha.get(id);
             if (Theme.custom && ss.active && id === "sun.sun") ss.sun = Ha.get(id);
+            if (Theme.custom && ss.active && Object.keys(ss.alertConfig).some(function(k) {
+                return ss.alertConfig[k] === id;
+            })) ss.refreshAlertSources();
         }
-        function onStatesLoaded() { if (Theme.custom && ss.active) ss.loadWeather(); }
+        function onStatesLoaded() {
+            ss.alertCacheReady = Ha.connected;
+            if (Theme.custom && ss.active) { ss.loadWeather(); ss.refreshAlertSources(); }
+        }
+        function onConnectedChanged() {
+            // Clear when disconnected; wait for the fresh state load before showing again.
+            if (!Ha.connected) { ss.alertCacheReady = false; ss.alertSources = ({}); ss.alertRowsData = []; }
+        }
     }
 
     function shuffle(a) {
@@ -68,6 +111,7 @@ Rectangle {
         var m = /^PHOTO_SECS=(\d+)/m.exec(env); if (m) photoSecs = Math.max(5, parseInt(m[1]));
         showWeather = !/^SCREENSAVER_WEATHER=["']?(0|off|false|no)\b/mi.test(env);
         effectMode = WeatherEffects.mode(env);
+        alertConfig = Theme.custom ? AlertModel.settings(env) : AlertModel.settings("");
         var list = Ha.readFile("/run/ha-kiosk-display/photos.txt").split("\n")
                      .map(function (s) { return s.trim(); }).filter(function (s) { return s !== ""; });
         photos = shuffle(list); pos = 0;
@@ -87,8 +131,8 @@ Rectangle {
     }
 
     onActiveChanged: {
-        if (active) { load(); loadWeather(); imgA.source = ""; imgB.source = ""; frontIsA = false; advance(); }
-        else { imgA.source = ""; imgB.source = ""; }   // free the decoded images
+        if (active) { load(); loadWeather(); refreshAlertSources(); imgA.source = ""; imgB.source = ""; frontIsA = false; advance(); }
+        else { imgA.source = ""; imgB.source = ""; alertSources = ({}); alertRowsData = []; }   // free the decoded images
     }
 
     Image {
@@ -148,74 +192,144 @@ Rectangle {
                       ? "  ·  " + Math.round(ss.today.temperature) + "° / " + Math.round(ss.today.templow) + "°" : "") : "" }
     }
 
-    // Semantic theme: art and type match Home, while photos remain the focal point.
-    // A dark scrim is used regardless of theme only over photos; a solid fallback uses
-    // the live theme palette. Keep gradients confined to the lower part of the image.
+    // Photo-focused semantic screensaver: large top clock and independent bottom weather rail.
     Rectangle {
         visible: Theme.custom && ss.hasPhoto
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: alertRows.visible ? Math.min(ss.height * 0.50, alertRows.y + alertRows.height + 96 * Theme.u) : Math.min(ss.height * 0.38, clockBlock.height + 96 * Theme.u)
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#ca000000" }
+            GradientStop { position: alertRows.visible ? 0.63 : 0.46; color: alertRows.visible ? "#b0000000" : "#90000000" }
+            GradientStop { position: 1.0; color: "#00000000" }
+        }
+    }
+    Rectangle {
+        visible: Theme.custom && ss.hasPhoto && ss.validWeather
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Math.min(ss.height, semantic.height + 105 * Theme.u)
+        height: Math.min(ss.height * 0.40, semantic.height + 90 * Theme.u)
         gradient: Gradient {
             GradientStop { position: 0.0; color: "#00000000" }
-            GradientStop { position: 0.38; color: "#66000000" }
-            GradientStop { position: 0.62; color: "#cc000000" }
+            GradientStop { position: 0.4; color: "#66000000" }
+            GradientStop { position: 0.73; color: "#bc000000" }
             GradientStop { position: 1.0; color: "#ed000000" }
+        }
+    }
+    ClockReadout {
+        id: clockBlock
+        objectName: "screensaverClock"
+        visible: Theme.custom
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 24 * Theme.u }
+        preferredSize: 112
+        dateSize: 15; dateGap: 0; stackRatio: 0.43; stackSpacing: -0.12
+        clockWeight: Theme.clockWeight; now: ss.now
+        primaryText: ss.displayText; secondaryText: ss.displayMuted
+        accentText: ss.hasPhoto ? ss.photoPalette.blue : Theme.blue
+    }
+    Column {
+        id: alertRows
+        objectName: "screensaverAlerts"
+        visible: Theme.custom && ss.alertRowsData.length > 0
+        anchors { left: clockBlock.left; right: clockBlock.right }
+        y: clockBlock.y + clockBlock.timeBaseline + 12 * Theme.u
+        spacing: 3 * Theme.u
+        Repeater {
+            model: alertRows.visible ? ss.alertRowsData : []
+            Row {
+                objectName: "screensaverAlert"
+                width: alertRows.width
+                spacing: 6 * Theme.u
+                readonly property string alertTitle: modelData.title
+                readonly property string alertDetail: modelData.detail || ss.endLabel(modelData.end)
+                readonly property color tone: ss.hasPhoto ? ss.photoPalette[modelData.tone] : Theme.palette[modelData.tone]
+                Icon {
+                    id: alertIcon
+                    name: modelData.icon; size: 18; color: parent.tone
+                    anchors.top: parent.top
+                }
+                Label {
+                    id: alertLabel
+                    width: parent.width - alertIcon.width - parent.spacing
+                    size: 16; font.weight: Font.Medium; color: parent.tone
+                    wrapMode: Text.WordWrap; elide: Text.ElideNone; textFormat: Text.PlainText
+                    text: parent.alertTitle + (parent.alertDetail ? (alertMetrics.advanceWidth <= width ? " · " : "\n") + parent.alertDetail : "")
+                    TextMetrics {
+                        id: alertMetrics
+                        font: alertLabel.font
+                        text: alertLabel.parent.alertTitle + " · " + alertLabel.parent.alertDetail
+                    }
+                }
+            }
         }
     }
     Item {
         id: semantic
-        visible: Theme.custom
+        objectName: "screensaverWeather"
+        visible: Theme.custom && ss.validWeather
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24 * Theme.u }
-        height: Math.max(clockBlock.height, weatherBlock.visible ? weatherBlock.height : 0)
-        ClockReadout {
-            id: clockBlock
-            width: semantic.width * (ss.validWeather ? 0.53 : 1)
-            anchors { left: parent.left; bottom: parent.bottom }
-            preferredSize: 58; clockWeight: Theme.clockWeight; now: ss.now
-            primaryText: ss.displayText; secondaryText: ss.displayMuted
-            accentText: ss.hasPhoto ? ss.photoPalette.blue : Theme.blue
-        }
+        height: Math.max(weatherBlock.height, weatherFigure.height)
         Column {
             id: weatherBlock
-            visible: ss.validWeather
-            anchors { right: parent.right; bottom: parent.bottom }
-            width: semantic.width * 0.44
+            width: semantic.width * 0.46
+            anchors { left: parent.left; bottom: parent.bottom }
             spacing: 3 * Theme.u
-            Item {
-                width: parent.width; height: 78 * Theme.u
-                Loader {
-                    id: weatherArt
-                    anchors { fill: parent; leftMargin: 8 * Theme.u }
-                    active: ss.active && semantic.visible && weatherBlock.visible && Theme.lineWeatherArt && ss.effectMode !== "off"
-                    sourceComponent: AmbientWeather {
-                        condition: ss.w ? ss.w.state : ""
-                        night: condition === "clear-night" || (!!ss.sun && !!ss.sun.attributes && ss.sun.attributes.elevation < -6)
-                        appearance: ss.hasPhoto ? "dark" : Theme.mode
-                        effectMode: ss.effectMode; running: ss.active
-                    }
-                }
-                Icon {
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    visible: !weatherArt.item || !weatherArt.item.visible || !weatherArt.item.artReady
-                    size: 44; color: ss.displayText
-                    name: ss.w ? (ss.condIcon[ss.w.state] || "weather-cloudy") : "weather-cloudy"
+            Text {
+                id: temperatureText
+                objectName: "screensaverTemperature"
+                width: parent.width
+                readonly property real preferredPixels: 76 * Theme.u
+                font.family: Theme.displayFont; font.weight: Theme.clockWeight
+                font.pixelSize: Math.max(1, Math.floor(preferredPixels * Math.min(1, width / Math.max(1, temperatureMetrics.advanceWidth + 2 * Theme.u))))
+                color: ss.displayText; renderType: Text.QtRendering
+                text: ss.validWeather ? Number(ss.w.attributes.temperature).toFixed(1) + "°" : ""
+                height: baselineOffset + 3 * Theme.u
+                TextMetrics {
+                    id: temperatureMetrics
+                    font.family: Theme.displayFont; font.weight: Theme.clockWeight
+                    font.pixelSize: Math.round(temperatureText.preferredPixels)
+                    text: temperatureText.text
                 }
             }
             Label {
-                width: parent.width; size: 42; font.family: Theme.displayFont; font.weight: Theme.clockWeight
-                fontSizeMode: Text.HorizontalFit; minimumPixelSize: Math.round(28 * Theme.u)
-                horizontalAlignment: Text.AlignRight; color: ss.displayText
-                text: ss.validWeather ? Math.round(Number(ss.w.attributes.temperature)) + "°" : ""
-            }
-            Label {
-                width: parent.width; size: 15; color: ss.displayMuted; horizontalAlignment: Text.AlignRight
+                width: parent.width; size: 18; color: ss.displayMuted
                 minimumPixelSize: Math.round(11 * Theme.u); fontSizeMode: Text.HorizontalFit
                 text: ss.validWeather ? ss.cond(ss.w.state) : ""
             }
             Label {
-                visible: ss.validLowHigh; width: parent.width; size: 13; color: ss.displayMuted
-                horizontalAlignment: Text.AlignRight; minimumPixelSize: Math.round(10 * Theme.u); fontSizeMode: Text.HorizontalFit
-                text: ss.validLowHigh ? Math.round(Number(ss.today.temperature)) + "° / " + Math.round(Number(ss.today.templow)) + "°" : ""
+                visible: ss.validLowHigh; width: parent.width; size: 14; color: ss.displayMuted
+                minimumPixelSize: Math.round(10 * Theme.u); fontSizeMode: Text.HorizontalFit
+                text: ss.validLowHigh ? "H " + Math.round(Number(ss.today.temperature)) + "° · L " + Math.round(Number(ss.today.templow)) + "°" : ""
+            }
+        }
+        Item {
+            id: weatherFigure
+            clip: true
+            objectName: "screensaverArtRail"
+            // Position the visible art, not its transparent canvas; reserve motion travel.
+            readonly property string condition: ss.w ? ss.w.state : ""
+            readonly property bool night: condition === "clear-night" || (!!ss.sun && !!ss.sun.attributes && ss.sun.attributes.elevation < -6)
+            readonly property var artLayout: ArtLayout.layout(width, height, Theme.u, condition,
+                night, ss.effectMode === "full", Theme.profileId === "harborline")
+            width: semantic.width * 0.54
+            height: 162 * Theme.u
+            anchors { right: parent.right; bottom: parent.bottom }
+            Loader {
+                id: weatherArt
+                width: parent.artLayout.width; height: parent.artLayout.height
+                x: parent.artLayout.x; y: parent.artLayout.y
+                active: ss.active && semantic.visible && Theme.lineWeatherArt && ss.effectMode !== "off"
+                sourceComponent: AmbientWeather {
+                    condition: ss.w ? ss.w.state : ""
+                    night: condition === "clear-night" || (!!ss.sun && !!ss.sun.attributes && ss.sun.attributes.elevation < -6)
+                    appearance: ss.hasPhoto ? "dark" : Theme.mode
+                    clipArtwork: false
+                    effectMode: ss.effectMode; running: ss.active
+                }
+            }
+            Icon {
+                anchors { right: parent.right; bottom: parent.bottom }
+                visible: !weatherArt.item || !weatherArt.item.visible || !weatherArt.item.artReady
+                size: 72; color: ss.displayText
+                name: ss.w ? (ss.condIcon[ss.w.state] || "weather-cloudy") : "weather-cloudy"
             }
         }
     }

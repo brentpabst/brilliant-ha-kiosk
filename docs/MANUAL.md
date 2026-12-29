@@ -1013,11 +1013,29 @@ The **`ha-kiosk-display`** service owns the screen:
 Native semantic themes use their own display and body fonts for the clock, date and temperature.
 Harborline shares the desktop header clock hierarchy on Home and its screensaver: uppercase date
 above the large time, with small seconds and AM/PM stacked alongside. The clock fits its available
-space without displacing the weather. Both screens preserve their existing wake behavior. They use
-matching line-art weather when supported. The photo slideshow keeps a soft lower dark scrim
-for readability in either appearance mode; if no photo loads, the current theme's solid palette
-is used. `SCREENSAVER_WEATHER=0` still hides weather and `WEATHER_FX` still controls the artwork;
-stock theme screensavers retain the original appearance.
+space without displacing the weather. The screensaver uses a larger clock at the top, leaving
+the center photo unobstructed, with current temperature (one decimal), daily high/low and padded
+condition artwork at the bottom. Both screens preserve their existing wake behavior. They use
+matching line-art weather when supported. The photo slideshow keeps soft top and bottom dark
+scrims for readability in either appearance mode; if no photo loads, the current theme's solid
+palette is used. `SCREENSAVER_WEATHER=0` hides both weather and optional alert rows; `WEATHER_FX`
+still controls the artwork. Stock theme screensavers retain the original appearance.
+
+**Optional alert rows (native semantic themes).** Set `SCREENSAVER_NWS_ENTITY` to an HA sensor
+with an NWS-style `Alerts` array. Notices use hazard end (or bulletin expiry when no valid hazard
+end is supplied), local time, and the day when not today. Watches with a future onset are not shown
+until they begin; warnings appear when issued. Active notices are ordered by category and severity,
+and removed on expiration, cancellation, disconnection or unavailable state. No alert row means
+no currently displayable data, not an official all-clear. The full HA alert drawer is unchanged.
+
+For local lightning, configure the station's timestamp/distance sensors and optionally its
+data-available and is-lightning binary sensors. The same station-observation rule as Harborline
+Weather applies: a strike in the last 30 minutes and within 15 miles (unit-aware), or a recent
+strike without distance shown without a proximity claim. A station-only binary observation is
+shown if both timestamp and distance are unavailable. An explicitly configured offline station
+suppresses observations. The panel reads the existing HA WebSocket state cache; no separate
+weather API, automation, notification or waking action is added. All five settings are optional
+and per-panel; apply them using the normal kiosk settings action and restart.
 
 **Choosing the photos.** Your own photos always win. As soon as there are any, only they are shown:
 
@@ -1095,7 +1113,12 @@ is `/etc/ha-kiosk/kiosk.env`, with the saved copy `ha-kiosk-setup` rebuilds it f
 | `DAY_LEVEL` | `15` | Awake brightness (backlight 0–15) |
 | `DIM_LEVEL` | `4` | Idle brightness when `SCREENSAVER=0` |
 | `IDLE_DIM_SECS` | `300` | Seconds without a touch before the screensaver |
-| `SCREENSAVER_WEATHER` | `1` | Show current weather on the screensaver (`0` hides it) |
+| `SCREENSAVER_WEATHER` | `1` | Show current weather and optional alert rows on the screensaver (`0` hides them) |
+| `SCREENSAVER_NWS_ENTITY` | unset | NWS-style HA alert sensor |
+| `SCREENSAVER_LIGHTNING_TIME` | unset | HA timestamp sensor of the last lightning strike |
+| `SCREENSAVER_LIGHTNING_DISTANCE` | unset | HA distance sensor of the last lightning strike, mi or km |
+| `SCREENSAVER_STATION_ONLINE` | unset | HA binary sensor of station data availability (on = online) |
+| `SCREENSAVER_LIGHTNING_ACTIVE` | unset | HA binary sensor indicating lightning (station-only fallback) |
 | `NIGHT_WAKE_SECS` | `180` | How long a touch at night keeps the screen on |
 | `SCREENSAVER` | `1` | `1` = photo slideshow, `0` = just dim |
 | `PHOTO_LEVEL` | `12` | Screensaver brightness |

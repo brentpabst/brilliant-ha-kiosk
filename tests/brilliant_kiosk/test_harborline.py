@@ -258,3 +258,27 @@ async def test_theme_settings_are_validated_by_panel_without_secrets(
     await _service(hass, entry, "set_env", delete=["KIOSK_THEME"])
     panel.check_env.assert_not_awaited()
     panel.set_env.assert_awaited_with({}, ["KIOSK_THEME"], restart=False)
+
+
+async def test_alert_settings_are_validated_by_panel_without_secrets(
+    hass: HomeAssistant, panel: MagicMock, releases: MagicMock
+) -> None:
+    entry = make_entry(channel="harborline")
+    await setup_entry(hass, entry)
+    panel.get_settings.return_value = {
+        "SCREENSAVER_STATION_ONLINE": "binary_sensor.station_online",
+        "MQTT_PASSWORD": "********",
+    }
+    values = {"SCREENSAVER_NWS_ENTITY": "sensor.alerts"}
+    await _service(hass, entry, "set_env", values=values, restart=True)
+    text = panel.check_env.await_args.args[0]
+    assert 'SCREENSAVER_NWS_ENTITY="sensor.alerts"' in text
+    assert 'SCREENSAVER_STATION_ONLINE="binary_sensor.station_online"' in text
+    assert "MQTT_PASSWORD" not in text
+    panel.set_env.assert_awaited_with(values, [], restart=True)
+    panel.set_env.reset_mock()
+    panel.check_env.return_value = ("SCREENSAVER_NWS_ENTITY must be a sensor entity ID or empty",)
+    with pytest.raises(HomeAssistantError) as err:
+        await _service(hass, entry, "set_env", values={"SCREENSAVER_NWS_ENTITY": "bad"})
+    assert err.value.translation_key == "settings_rejected"
+    panel.set_env.assert_not_awaited()
