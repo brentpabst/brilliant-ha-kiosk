@@ -27,7 +27,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from .conftest import HEALTH, STABLE, entity_id, make_entry, make_panel, setup_entry
 
 TAG = "v1.7.7-harborline.1"
-LATEST_TAG = "v1.7.8-harborline.1"
+PREVIOUS_TAG = "v1.7.8-harborline.1"
+LATEST_TAG = "v1.7.8-harborline.2"
 BUNDLE = b"reviewed test bundle"
 PIN = PinnedRelease(hashlib.sha256(BUNDLE).hexdigest(), len(BUNDLE))
 
@@ -37,12 +38,15 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
         assert harborline_version(tag) is not None
         assert re.fullmatch(r"[0-9a-f]{64}", pin.sha256)
         assert 0 < pin.size < 50 * 1024 * 1024
-    assert set(HARBORLINE_RELEASES) == {TAG, LATEST_TAG}
+    assert set(HARBORLINE_RELEASES) == {TAG, PREVIOUS_TAG, LATEST_TAG}
     assert HARBORLINE_RELEASES[TAG] == PinnedRelease(
         "cf9bf3bec5faf92483307f8bf4989d270c5271ddd3166b07834b1269b6336cdc", 1880113
     )
-    assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
+    assert HARBORLINE_RELEASES[PREVIOUS_TAG] == PinnedRelease(
         "b3f74cfdf485f83b6ad8865be8234887eeacf992e3e0338b0bdcabd58238bc6c", 1894211
+    )
+    assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
+        "afde2ef58fadf19552b01273ca9c1a659d32a5229e79cbf0449a4cd0d2eb6c07", 1899519
     )
     for release in catalog():
         assert pinned_harborline(release) == HARBORLINE_RELEASES[release.tag]
@@ -59,6 +63,8 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
         (TAG, "v1.7.7", True),
         (TAG, "v1.7.8", False),
         (LATEST_TAG, TAG, True),
+        (LATEST_TAG, PREVIOUS_TAG, True),
+        (PREVIOUS_TAG, LATEST_TAG, False),
         (LATEST_TAG, "v1.7.8", True),
         (LATEST_TAG, "v1.7.9", False),
         (TAG, LATEST_TAG, False),
