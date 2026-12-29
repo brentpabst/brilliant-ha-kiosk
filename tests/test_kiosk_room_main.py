@@ -32,7 +32,7 @@ TEST_VARIANT={variant}
 RUNNER = """
 import sys
 from pathlib import Path
-from PyQt5.QtCore import QUrl, QTimer, Qt, QPoint
+from PyQt5.QtCore import QUrl, QTimer, Qt, QPoint, QMetaObject, Q_ARG, QVariant
 from PyQt5.QtGui import QGuiApplication, QWindow
 from PyQt5.QtQuick import QQuickItem, QQuickWindow
 from PyQt5.QtQml import QQmlApplicationEngine
@@ -72,9 +72,9 @@ def run():
             assert page.property('weatherSummary')!='—', 'missing current conditions'
             assert page.property('climateSummary')=='74.0°F', 'configured thermostat reading missing'
         if capture:
-            image=window.grabWindow()
-            assert not image.isNull(), 'Qt screenshot is empty'
-            assert image.save(str(capture/('tab-'+str(i)+'.png'))), 'screenshot not saved'
+            QMetaObject.invokeMethod(window,"fixtureCapture",Qt.DirectConnection,Q_ARG(QVariant,str(capture/('tab-'+str(i)+'.png'))))
+            QTest.qWait(450)
+            assert window.property('fixtureCaptured'), 'screenshot not saved'
     assert find(window.contentItem(),'nativeNav5') is None, 'room nav has extra destination'
     window.setProperty('displayState','photos');QTest.qWait(350)
     assert window.property('current')==0, 'sleep did not reset to Room'
@@ -90,11 +90,40 @@ QTimer.singleShot(1300,guarded);QTimer.singleShot(20000,lambda:app.exit(2));sys.
 """
 
 
+def prepare_fixture(fixture: Path, theme: str, mode: str, variant: str) -> None:
+    """Give the actual entry point a synthetic HA singleton and panel-sized offscreen window."""
+    shutil.copytree(ROOT / "native", fixture)
+    shutil.copy2(ROOT / "tests/fixtures/room-main/Ha.qml", fixture / "Ha.qml")
+    (fixture / "fixture.env").write_text(
+        ENV.format(theme=theme, mode=mode, variant=variant), encoding="utf-8"
+    )
+    shutil.copy2(fixture / "layout.example.json", fixture / "layout.json")
+    # Offscreen Qt reports its virtual display as 800x600. Set only fixture window geometry
+    # before Component.onCompleted, so the native Theme.u matches the physical 720x1280 panel.
+    # Item grabs exclude Window.color; the fixture paints that exact same canvas behind content.
+    entry = fixture / "main.qml"
+    entry.write_text(
+        entry.read_text(encoding="utf-8").replace(
+            "visibility: Window.FullScreen",
+            """visibility: Window.Windowed
+    width:720; height:1280
+    Rectangle { anchors.fill: parent; z:-100; color:Theme.bg }
+    property bool fixtureCaptured: false
+    function fixtureCapture(path) {
+        fixtureCaptured=false;
+        contentItem.grabToImage(function(result){fixtureCaptured=result.saveToFile(path);});
+    }""",
+        ),
+        encoding="utf-8",
+    )
+
+
 @pytest.mark.parametrize(
     "theme,mode,variant",
     [
         ("light", "1", "weather"),
         ("dark", "1", "timer"),
+        ("dark", "1", "rain"),
         ("dark", "1", "music"),
         ("light", "0", "weather"),
     ],
@@ -102,13 +131,7 @@ QTimer.singleShot(1300,guarded);QTimer.singleShot(20000,lambda:app.exit(2));sys.
 def test_native_main_room_first(tmp_path: Path, theme: str, mode: str, variant: str):
     pytest.importorskip("PyQt5.QtQml")
     fixture = tmp_path / "native"
-    shutil.copytree(ROOT / "native", fixture)
-    shutil.copy2(ROOT / "tests/fixtures/room-main/Ha.qml", fixture / "Ha.qml")
-    (fixture / "fixture.env").write_text(
-        ENV.format(theme=theme, mode=mode, variant=variant), encoding="utf-8"
-    )
-    # The regular sample layout is a valid fallback, including in legacy mode.
-    shutil.copy2(fixture / "layout.example.json", fixture / "layout.json")
+    prepare_fixture(fixture, theme, mode, variant)
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", RUNNER, str(fixture / "main.qml"), mode, variant],
         env={
