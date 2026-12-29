@@ -124,7 +124,7 @@ Column {
             model:musicModel.favorites
             Column {
                 width:parent.width;spacing:6*Theme.u
-                Header {text:String(modelData.title||"Favorites").toUpperCase();width:parent.width;textFormat:Text.PlainText}
+                Header {text:String(modelData.title||"Favorites").toUpperCase();visible:musicModel.favorites.length>1||text!=="FAVORITES";width:parent.width;textFormat:Text.PlainText}
                 Flow {
                     width:parent.width;spacing:6*Theme.u
                     Repeater {
