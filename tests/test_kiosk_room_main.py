@@ -156,3 +156,5 @@ def test_native_main_room_first(tmp_path: Path, theme: str, mode: str, variant: 
         timeout=25,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    if mode == "1":
+        assert "Binding loop detected" not in result.stderr, result.stderr
