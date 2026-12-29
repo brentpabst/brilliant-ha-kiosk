@@ -1455,3 +1455,37 @@ The Home Assistant integration's `bus_get` and `bus_set` actions do the same fro
 ---
 
 *Brilliant → Home Assistant Panel. Apache License 2.0 © 2026 Mike Ippolito (releases before v1.3.0: MIT; see NOTICE).*
+
+### Shared room-first native layout (opt-in)
+
+Set `ROOM_UI=1` on a native panel to use one reusable five-tab interface. Keep
+this setting off for the traditional editable dashboard layout. The opt-in model
+reads HA's accessible entity, device, area, and floor registries. It does not edit
+registries, install helpers, or copy dashboards. Give the panel's existing MQTT
+device or its configured `LOAD_ENTITY` an HA area; alternatively set `ROOM_AREA`
+to an exact area ID/name (or `ROOM_PANEL_DEVICE` to the panel's HA device registry
+ID). It never guesses a room by a partial name. An entity's explicit area
+takes precedence over its device's area. Hidden, disabled, diagnostic and
+configuration entities are not automatically offered as lighting controls.
+
+| Optional setting | Value |
+|---|---|
+| `ROOM_EXTRA_ENTITIES` | Comma-separated light, fan or switch entity IDs, e.g. a hall light outside the room. |
+| `ROOM_FLOOR` | Exact floor ID/name when the area does not already have a floor. |
+| `ROOM_FLOOR_CLIMATE` | Floor-to-primary-thermostat pairs, e.g. `first_floor=climate.main,second_floor=climate.upstairs`; use the same mapping on multiple panels. |
+| `ROOM_PRIMARY_CLIMATE` | A panel-specific authoritative climate entity; overrides the floor mapping. |
+| `ROOM_LOCAL_CLIMATE`, `ROOM_ACTIVITY`, `ROOM_TEMPERATURE` | Local controller, local active status (e.g. a Flair select), and room temperature overrides. |
+| `ROOM_VENTS` | Optional local cover, position-sensor or number entity IDs when vent discovery is ambiguous. |
+| `ROOM_SPEAKERS` | Existing room speaker setting; native music defaults to the first accessible player. Group candidates are registry-verified Sonos speakers only. |
+| `ROOM_WEATHER_ENTITY` | Weather entity; otherwise the existing layout's weather entity or the sole accessible weather entity is used. |
+| `ROOM_WEATHER_STATION` | Optional station device registry ID or one station sensor ID; uses only that device for automatic metric discovery. |
+| `ROOM_WEATHER_SENSORS` | Comma-separated metric-to-entity pairs: `temperature`, `apparentTemperature`, `windSpeed`, `windBearing`, `windGust`, `humidity`, `dewPoint`, `pressure`, `pressureTrend`, `rainRate`, `rainToday`, `rainIntensity`, `summary`, `forecastOutlook` (existing text sensor), `stationOnline`, `isRaining`, `condition`. |
+
+Room discovery refuses ambiguous thermostat/station choices; use explicit
+overrides when needed. A floor thermostat may be elsewhere on that floor;
+the selected room's Flair local controls and vent positions stay room-scoped.
+Blueair fan/purifier and humidifier controls appear only for the assigned room.
+A non-admin HA token needs read access to entities and supported read-only registry
+commands. If registry reads fail, the UI exposes only explicitly configured
+accessible controls, not every entity in HA. It does not use stale control
+targets or alert state across reconnects. Security/camera behavior stays separate.

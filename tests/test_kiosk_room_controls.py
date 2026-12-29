@@ -1,0 +1,158 @@
+"""Test room-first controls with a real Qt renderer, a read-only synthetic HA cache and mocked commands."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_room_control_model() -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is required for the pure JavaScript model tests")
+    subprocess.run([node, str(ROOT / "tests/test_room_control_model.js")], check=True, timeout=15)  # noqa: S603
+
+
+def test_native_room_controls(tmp_path: Path) -> None:
+    pytest.importorskip("PyQt5.QtQml")
+    fixture = tmp_path / "native"
+    shutil.copytree(ROOT / "native", fixture)
+    (fixture / "Ha.qml").write_text(
+        """pragma Singleton
+import QtQuick 2.15
+Item {
+ property bool connected:true
+ property bool statesReady:true
+ property var states: ({})
+ property var calls: []
+ signal entityUpdated(string id)
+ signal statesLoaded()
+ signal callFailed(int id, string message)
+ function get(id) { return states[id]||null }
+ function callService(d,s,data,id) {calls=calls.concat([{domain:d,service:s,data:data,entity:id}]);return calls.length;}
+ function readUrl(url){var r=new XMLHttpRequest();r.open("GET",url,false);r.send();return r.responseText;}
+}
+""",
+        encoding="utf-8",
+    )
+    (fixture / "Panel.qml").write_text(
+        """pragma Singleton
+import QtQuick 2.15
+Item {
+ property bool available:false
+ property string loadEntity:""
+ property bool dims:false
+ property bool on:false
+ property real level:0
+ property bool multi:false
+ function toggle(){on=!on}
+ function setLevel(v){level=v}
+}
+""",
+        encoding="utf-8",
+    )
+    (fixture / "TestRoomControls.qml").write_text(
+        """import QtQuick 2.15
+import "."
+Item {
+ width:720;height:1280
+ property bool passed:false
+ property string failure:""
+ function check(ok,message){if(!ok&&!failure)failure=message}
+ function find(item,name) {if(item.objectName===name)return item;for(var i=0;i<item.children.length;i++){var result=find(item.children[i],name);if(result)return result;}return null;}
+ property var modelCfg:({ready:true,floor:"2nd Floor",climate:"climate.main",temperatureUnit:"°F",
+  controls:[{entity:"light.demo",title:"Fan Light",icon:"ceiling-fan-light"},{entity:"light.fan",title:"Ceiling Fan",icon:"ceiling-fan"},{entity:"light.entry",title:"Entry Light"}],
+  roomActivity:"select.room_activity",roomClimate:"climate.room",vents:[{entity:"cover.vent",title:"Vent 1"},{entity:"cover.offline",title:"Vent 2"}],
+  airQuality:[{entity:"fan.purifier",title:"Air Purifier",icon:"air-filter"}]})
+ RoomClimatePage {id:climate;width:656;context:modelCfg}
+ RoomLightingPage {id:lighting;width:656;context:modelCfg;visible:false}
+ RoomLightingPage {id:compact;width:656;context:modelCfg;compact:true;visible:false}
+ RoomControlTile {id:tile;width:400;entry:modelCfg.controls[0];visible:false}
+ RoomControlTile {id:fan;width:210;entry:modelCfg.controls[1];compact:true;visible:false}
+ Component.onCompleted:Qt.callLater(run)
+ function run() {
+    Theme.u=2
+    Theme.configure("KIOSK_THEME=harborline\\nKIOSK_THEME_MODE=light",function(u){return Ha.readUrl(u)})
+    Ha.states = ({
+      "climate.main":{state:"heat",attributes:{friendly_name:"Lennox",supported_features:9,current_temperature:74,current_humidity:40,temperature:74,min_temp:60,max_temp:85,target_temp_step:1,hvac_modes:["off","heat","cool","auto"],fan_modes:["auto","on","circulate"],fan_mode:"auto",hvac_action:"idle"}},
+      "climate.room":{state:"heat",attributes:{current_temperature:73.2}},
+      "select.room_activity":{state:"Active",attributes:{options:["Active","Inactive"]}},
+      "cover.vent":{state:"open",attributes:{current_position:100}},
+      "cover.offline":{state:"unavailable",attributes:{}},
+      "light.demo":{state:"on",attributes:{brightness:191,supported_color_modes:["brightness"]}},
+      "light.fan":{state:"on",attributes:{supported_color_modes:["onoff"]}},
+      "light.entry":{state:"off",attributes:{supported_color_modes:["onoff"]}},
+      "fan.purifier":{state:"on",attributes:{supported_features:1,percentage:50}}
+    })
+    Ha.statesLoaded()
+    check(climate.primary==="climate.main","primary device")
+    check(climate.setpoints.length===1,"setpoint feature")
+    check(climate.formatTemp(climate.ta.current_temperature)==="74.0","one decimal")
+    check(compact.selectedControls.length===2 && lighting.selectedControls.length===2,"compact/lighting controls")
+    check(tile.canLevel && tile.status==="On · 75%","brightness inside tile")
+    check(fan.icon==="ceiling-fan"&&!fan.canLevel,"non-dimmable ceiling fan")
+    check(tile.height>fan.height,"bar card layout")
+    tile.setLevel(.5)
+    check(Ha.calls[0].entity==="light.demo"&&Ha.calls[0].data.brightness_pct===50,"native brightness")
+    fan.toggleLoad()
+    check(Ha.calls[1].entity==="light.fan"&&Ha.calls[1].service==="toggle","typed fan toggle")
+    climate.bump("temperature",1);climate.bump("temperature",1);climate.flush()
+    check(Ha.calls[2].entity==="climate.main"&&Ha.calls[2].data.temperature===76,"debounced main thermostat")
+    climate.setMode("cool")
+    check(Ha.calls[3].entity==="climate.main"&&Ha.calls[3].data.hvac_mode==="cool","primary hvac mode")
+    climate.setFanMode("circulate")
+    check(Ha.calls[4].data.fan_mode==="circulate","available fan mode")
+    climate.toggleActivity()
+    check(Ha.calls[5].entity==="select.room_activity"&&Ha.calls[5].data.option==="Inactive","local room activity")
+    Ha.connected=false;tile.setLevel(.75);fan.toggleLoad();climate.setMode("off")
+    check(Ha.calls.length===6,"offline commands blocked")
+    check(!tile.online&&!fan.canToggle&&!climate.thermostat,"offline states")
+    Ha.statesReady=false;Ha.connected=true;tile.setLevel(.8);climate.setMode("off");check(Ha.calls.length===6,"cached state blocked on reconnect")
+    Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
+    Ha.connected=true;Panel.available=true;Panel.loadEntity=fan.entity;Panel.dims=false;Panel.on=true
+    Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
+    Theme.mode="dark";check(Theme.mode==="dark","theme switch")
+    passed=!failure;Qt.quit()
+ }
+}
+""",
+        encoding="utf-8",
+    )
+    script = """
+import sys
+from PyQt5.QtCore import QUrl, QTimer
+from PyQt5.QtGui import QGuiApplication
+from PyQt5.QtQuick import QQuickView
+app=QGuiApplication([])
+view=QQuickView()
+view.setSource(QUrl.fromLocalFile(sys.argv[1]))
+if not view.rootObject():
+    raise SystemExit("QML did not compile: "+str([e.toString() for e in view.errors()]))
+root=view.rootObject()
+view.show()
+view.engine().quit.connect(app.quit)
+QTimer.singleShot(10000,app.quit)
+app.exec_()
+assert bool(root.property("passed")),root.property("failure")
+"""
+    env = dict(
+        os.environ,
+        QT_QPA_PLATFORM="offscreen",
+        QT_QUICK_BACKEND="software",
+        QML_XHR_ALLOW_FILE_READ="1",
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", script, str(fixture / "TestRoomControls.qml")],
+        env=env,
+        text=True,
+        capture_output=True,
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

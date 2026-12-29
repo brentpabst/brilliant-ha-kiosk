@@ -70,6 +70,8 @@ KIOSK_MODE HA_URL HA_ZOOM LAYOUT_DASHBOARD SLEEP_START SLEEP_END DAY_LEVEL DIM_L
 IDLE_DIM_SECS NIGHT_WAKE_SECS NIGHT_MODE SCREENSAVER SCREENSAVER_WEATHER PHOTO_LEVEL PHOTO_SECS
 SCREENSAVER_NWS_ENTITY SCREENSAVER_LIGHTNING_TIME SCREENSAVER_LIGHTNING_DISTANCE
 SCREENSAVER_STATION_ONLINE SCREENSAVER_LIGHTNING_ACTIVE
+ROOM_UI ROOM_AREA ROOM_FLOOR ROOM_PANEL_DEVICE ROOM_EXTRA_ENTITIES ROOM_PRIMARY_CLIMATE ROOM_FLOOR_CLIMATE
+ROOM_LOCAL_CLIMATE ROOM_ACTIVITY ROOM_TEMPERATURE ROOM_VENTS ROOM_WEATHER_ENTITY ROOM_WEATHER_STATION ROOM_WEATHER_SENSORS
 HA_PHOTO_FOLDER PHOTO_SYNC_MINS PHOTO_DIRS STOCK_ART TZ TZ_LOCAL MOTION_WAKE MOTION_CLEAR_SECS
 MOTION_ENDS_SCREENSAVER MOTION_SCREENSAVER_GRACE
 CPU_AWAKE_GOV CPU_IDLE_GOV CPU_SLEEP_GOV SWAP_MB SWAPPINESS SMART_DIM SUN_DARK_ELEV SUN_BRIGHT_ELEV
@@ -156,6 +158,42 @@ def parse_env(text):
                         ("SCREENSAVER_LIGHTNING_ACTIVE", "binary_sensor")):
         if out.get(key) and not re.fullmatch(domain + r"\.[a-z0-9_]+", out[key]):
             errors.append(f"{key} must be a {domain} entity ID or empty")
+    if out.get("ROOM_UI", "0").lower() not in ("1", "0", "on", "off", "true", "false", "yes", "no", ""):
+        errors.append("ROOM_UI must be 1 or 0")
+    for key in ("ROOM_AREA", "ROOM_FLOOR"):
+        if out.get(key) and not re.fullmatch(r"[\w .-]{1,128}", out[key]):
+            errors.append(f"{key} must be an HA ID or exact name")
+    if out.get("ROOM_PANEL_DEVICE") and not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", out["ROOM_PANEL_DEVICE"]):
+        errors.append("ROOM_PANEL_DEVICE must be an HA device registry ID")
+    for key, domain in (("ROOM_PRIMARY_CLIMATE", "climate"), ("ROOM_LOCAL_CLIMATE", "climate"),
+                        ("ROOM_ACTIVITY", "(?:select|sensor|binary_sensor|switch)"),
+                        ("ROOM_TEMPERATURE", "sensor"), ("ROOM_WEATHER_ENTITY", "weather")):
+        if out.get(key) and not re.fullmatch(domain + r"\.[a-z0-9_]+", out[key]):
+            errors.append(f"{key} must be a supported entity ID or empty")
+    for key, domain in (("ROOM_EXTRA_ENTITIES", "(?:light|switch|fan)"),
+                        ("ROOM_VENTS", "(?:cover|sensor|number)")):
+        if out.get(key) and not all(re.fullmatch(domain + r"\.[a-z0-9_]+", v.strip()) for v in out[key].split(",")):
+            errors.append(f"{key} must be a comma-separated list of supported entity IDs")
+    if out.get("ROOM_WEATHER_STATION") and not re.fullmatch(r"(?:[A-Za-z0-9_-]{1,128}|(?:sensor|binary_sensor)\.[a-z0-9_]+)", out["ROOM_WEATHER_STATION"]):
+        errors.append("ROOM_WEATHER_STATION must be an HA device registry ID or station sensor entity ID")
+    room_weather_keys = {
+        "temperature", "apparentTemperature", "feels_like", "windSpeed", "wind_speed", "windBearing",
+        "wind_bearing", "windGust", "wind_gust", "humidity", "dewPoint", "dew_point", "pressure",
+        "pressureTrend", "pressure_trend", "rainRate", "rain_rate", "rainToday", "rain_today",
+        "rainIntensity", "rain_intensity", "summary", "condition", "stationOnline", "station_online",
+        "isRaining", "is_raining", "forecastOutlook", "forecast_outlook", "outlook",
+    }
+    for key, domain in (("ROOM_FLOOR_CLIMATE", "climate"), ("ROOM_WEATHER_SENSORS", "(?:sensor|binary_sensor)")):
+        seen = set()
+        for pair in out.get(key, "").split(",") if out.get(key) else ():
+            m = re.fullmatch(r"([A-Za-z0-9_-]+)=(" + domain + r"\.[a-z0-9_]+)", pair.strip())
+            if not m or m[1] in seen or (key == "ROOM_WEATHER_SENSORS" and m[1] not in room_weather_keys):
+                errors.append(f"{key} must contain unique supported key=entity pairs")
+                break
+            if key == "ROOM_WEATHER_SENSORS" and m[1] in ("forecastOutlook", "forecast_outlook", "outlook") and not m[2].startswith("sensor."):
+                errors.append("Forecast outlook must be a sensor entity ID")
+                break
+            seen.add(m[1])
     return out, errors
 
 

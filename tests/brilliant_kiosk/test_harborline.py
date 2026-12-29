@@ -288,3 +288,32 @@ async def test_alert_settings_are_validated_by_panel_without_secrets(
         await _service(hass, entry, "set_env", values={"SCREENSAVER_NWS_ENTITY": "bad"})
     assert err.value.translation_key == "settings_rejected"
     panel.set_env.assert_not_awaited()
+
+
+async def test_room_ui_settings_are_validated_by_panel_without_secrets(
+    hass: HomeAssistant, panel: MagicMock, releases: MagicMock
+) -> None:
+    entry = make_entry(channel="harborline")
+    await setup_entry(hass, entry)
+    panel.get_settings.return_value = {
+        "ROOM_AREA": "den",
+        "ROOM_FLOOR_CLIMATE": "upper=climate.main",
+        "MQTT_PASSWORD": "********",
+    }
+    values = {"ROOM_UI": "1", "ROOM_EXTRA_ENTITIES": "light.entry"}
+    await _service(hass, entry, "set_env", values=values, restart=True)
+    text = panel.check_env.await_args.args[0]
+    assert 'ROOM_UI="1"' in text
+    assert 'ROOM_EXTRA_ENTITIES="light.entry"' in text
+    assert 'ROOM_AREA="den"' in text
+    assert 'ROOM_FLOOR_CLIMATE="upper=climate.main"' in text
+    assert "MQTT_PASSWORD" not in text
+    panel.set_env.assert_awaited_with(values, [], restart=True)
+    panel.set_env.reset_mock()
+    panel.check_env.return_value = (
+        "ROOM_EXTRA_ENTITIES must be a comma-separated list of supported entity IDs",
+    )
+    with pytest.raises(HomeAssistantError) as err:
+        await _service(hass, entry, "set_env", values={"ROOM_EXTRA_ENTITIES": "lock.entry"})
+    assert err.value.translation_key == "settings_rejected"
+    panel.set_env.assert_not_awaited()

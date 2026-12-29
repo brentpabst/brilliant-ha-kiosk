@@ -9,6 +9,8 @@ Item {
     property string baseUrl: ""          // e.g. http://192.168.1.10:8123
     property string token: ""
     property bool connected: false
+    property bool statesReady: false  // only after a fresh get_states response
+    property bool _roomRegistryWatching: false
     property string status: "connecting"   // connecting | connected | reconnecting | auth_failed | not_configured
     property double downSince: 0           // ms when the connection was lost (for the banner)
     property var _svc: ({})                // ids of call_service requests, to report failures
@@ -21,6 +23,7 @@ Item {
 
     signal entityUpdated(string entityId)
     signal statesLoaded()
+    signal roomRegistryUpdated()
     signal lovelaceUpdated(string urlPath)   // a dashboard was saved in HA
     signal callFailed(int id, string message) // a service call was rejected by HA
 
@@ -182,18 +185,31 @@ Item {
         });
     }
 
+    // Opt-in native room context is the only consumer. Existing layouts do not
+    // subscribe to registry events or fetch registry data.
+    function watchRoomRegistry() {
+        if (!connected || _roomRegistryWatching) return;
+        _roomRegistryWatching = true;
+        ["entity_registry_updated", "device_registry_updated", "area_registry_updated", "floor_registry_updated"].forEach(function(t) {
+            send({type:"subscribe_events",event_type:t},function(r) {});
+        });
+    }
+
     function _handle(m) {
         if (m.type === "auth_required") {
             sock.sendTextMessage(JSON.stringify({ type: "auth", access_token: token }));
         } else if (m.type === "auth_ok") {
+            statesReady = false;
             connected = true; status = "connected"; downSince = 0;
             console.log("ha: connected, HA " + m.ha_version);
             send({ type: "get_states" }, function (r) {
+                if (!r.success || !Array.isArray(r.result)) { console.log("ha: state load failed"); return; }
                 var s = {};
                 for (var i = 0; i < r.result.length; i++) s[r.result[i].entity_id] = r.result[i];
                 states = s;
                 _ring = ({});
                 rev++;
+                statesReady = true;
                 statesLoaded();
             });
             send({ type: "subscribe_events", event_type: "state_changed" });
@@ -207,6 +223,8 @@ Item {
             var d = m.event.data;
             if (d.new_state) states[d.entity_id] = d.new_state; else delete states[d.entity_id];
             entityUpdated(d.entity_id);
+        } else if (m.type === "event" && m.event && ["entity_registry_updated", "device_registry_updated", "area_registry_updated", "floor_registry_updated"].indexOf(m.event.event_type)>=0) {
+            if (_roomRegistryWatching) roomRegistryUpdated();
         } else if (m.type === "event" && m.event && m.event.event_type === "lovelace_updated") {
             lovelaceUpdated((m.event.data && m.event.data.url_path) || "");
         } else if (m.type === "result") {
@@ -227,7 +245,9 @@ Item {
             if (status === WebSocket.Error || status === WebSocket.Closed) {
                 if (ha.connected || status === WebSocket.Error)
                     console.log("ha: socket " + (status === WebSocket.Error ? "error: " + errorString : "closed"));
+                ha.statesReady = false;
                 ha.connected = false;
+                ha._roomRegistryWatching = false;
                 ha._pending = {}; ha._svc = {};
                 if (ha.status !== "auth_failed") ha.status = ha.downSince ? "reconnecting" : "connecting";
                 if (!ha.downSince) ha.downSince = Date.now();
