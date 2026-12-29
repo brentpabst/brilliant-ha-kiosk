@@ -157,7 +157,7 @@ Column {
             Column {
                 id:outlookCol;x:8*Theme.u;y:8*Theme.u;width:parent.width-16*Theme.u;spacing:4*Theme.u
                 Label {text:"WHAT CHANGES NEXT";size:10;color:Theme.blue;font.weight:Font.DemiBold;font.letterSpacing:.3*Theme.u}
-                Label {width:parent.width;text:page.outlook;size:12;color:Theme.text;wrapMode:Text.WordWrap;elide:Text.ElideNone}
+                Label {width:parent.width;text:page.outlook;textFormat:Text.PlainText;size:12;color:Theme.text;wrapMode:Text.WordWrap;elide:Text.ElideNone}
             }
         }
     }

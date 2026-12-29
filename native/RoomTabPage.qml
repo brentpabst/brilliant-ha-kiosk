@@ -29,7 +29,7 @@ Item {
     }
     function refresh() {
         if (!active || !context.ready || !Ha.connected) { weatherSnapshot=Weather.snapshot({},function(){return null;},false); climateState=null; roomClimateState=null; musicState=null; return; }
-        weatherSnapshot=Weather.snapshot(context,function(id){return Ha.get(id);},Ha.statesReady);
+        weatherSnapshot=Weather.snapshot(context,function(id){return Ha.get(id);},Ha.statesReady,now.getTime());
         climateState=context.climate?Ha.get(context.climate):null;
         roomClimateState=context.roomClimate?Ha.get(context.roomClimate):null;
         musicState=context.music?Ha.get(context.music):null;

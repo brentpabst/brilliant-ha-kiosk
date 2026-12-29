@@ -38,6 +38,8 @@ Column {
             Icon { anchors.centerIn:parent;visible:!art.artReady&&glance.snapshot.providerAvailable;name:glance.snapshot.icon;size:37;color:Theme.blue }
         }
     }
+    Label { visible:!!glance.snapshot.shortOutlook; width:parent.width; size:11; color:Theme.textDim
+        text:glance.snapshot.shortOutlook; textFormat:Text.PlainText; elide:Text.ElideRight }
     Rectangle {width:parent.width;height:1;color:Theme.border}
     Item {
         width:parent.width;height:40*Theme.u

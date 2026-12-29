@@ -24,7 +24,7 @@ ROOM_ACTIVITY=select.room_activity
 ROOM_VENTS=cover.vent,cover.offline
 ROOM_SPEAKERS=media_player.room
 ROOM_WEATHER_ENTITY=weather.test
-ROOM_WEATHER_SENSORS=pressure=sensor.pressure,pressure_trend=sensor.pressure_trend,rain_rate=sensor.rain_rate,rain_today=sensor.rain_today,rain_intensity=sensor.rain_intensity,wind_gust=sensor.wind_gust,feels_like=sensor.feels_like
+ROOM_WEATHER_SENSORS=pressure=sensor.pressure,pressure_trend=sensor.pressure_trend,rain_rate=sensor.rain_rate,rain_today=sensor.rain_today,rain_intensity=sensor.rain_intensity,wind_gust=sensor.wind_gust,feels_like=sensor.feels_like,forecastOutlook=sensor.outlook
 SCREENSAVER_NWS_ENTITY=sensor.alerts
 TEST_VARIANT={variant}
 """

@@ -58,6 +58,7 @@ Item {
             "sensor.rain_intensity":{state:rain?"moderate":"none",attributes:{}},
             "sensor.wind_gust":{state:rain?"13.2":"0",attributes:{unit_of_measurement:"mph"}},
             "sensor.feels_like":{state:rain?"54.2":"37.8",attributes:{unit_of_measurement:"°F"}},
+            "sensor.outlook":{state:rain?"Showers taper later this morning.":"Clear and cool through the morning.",attributes:{updated_at:new Date(now-60000).toISOString(),long_outlook:rain?"Rain continues through early morning, then gradually tapers. Cooler and partly cloudy later today.":"Clear and cool through the morning, then gradually warming with partly cloudy skies this afternoon."}},
             "sensor.alerts":{state:timers?"1":"0",attributes:{Alerts:timers?[{Event:"Flood Watch",Status:"Actual",ID:"watch",Severity:"Severe",Certainty:"Possible",Onset:new Date(now-3600000).toISOString(),Ends:new Date(now+43200000).toISOString()}]:[]}}
         });statesReady=true;rev++;statesLoaded();
     });}

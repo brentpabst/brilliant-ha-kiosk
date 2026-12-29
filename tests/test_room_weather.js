@@ -48,9 +48,11 @@ assert.equal(w.graph([{time:start,value:2},{time:end,value:2}],start,end)[0][0].
 let hr=[{datetime:new Date(end).toISOString(),temperature:62,condition:"sunny"},{datetime:new Date(end+7200000).toISOString(),temperature:56,condition:"rainy"}];
 assert.match(w.outlook({condition:"sunny"},hr,[],end),/Precipitation possible/);
 assert.equal(w.outlook({},[],[],end),"");
-states["sensor.outlook"]={state:"2026-12-29T12:00:00Z",attributes:{summary:"Clouds increase tonight."}};
+states["sensor.outlook"]={state:"Clouds increase tonight.",attributes:{updated_at:new Date(end-60000).toISOString(),long_outlook:"Clouds increase tonight, then clear tomorrow."}};
 context.weatherSensors.forecastOutlook="sensor.outlook";
-assert.equal(w.outlook(w.snapshot(context,get,true),[],[],end),"Clouds increase tonight.");
-states["sensor.outlook"].attributes={};assert.equal(w.snapshot(context,get,true).summary,"");
-states["sensor.outlook"].state="Clouds increase tonight.";assert.equal(w.snapshot(context,get,true).summary,"Clouds increase tonight.");
+assert.equal(w.outlook(w.snapshot(context,get,true,end),[],[],end),"Clouds increase tonight, then clear tomorrow.");
+assert.equal(w.snapshot(context,get,true,end).shortOutlook,"Clouds increase tonight.");
+assert.equal(w.snapshot(context,get,true,end+3600000).summary,"");
+states["sensor.outlook"].attributes={updated_at:new Date(end+600000).toISOString()};assert.equal(w.snapshot(context,get,true,end).summary,"");
+states["sensor.outlook"].attributes={updated_at:new Date(end-60000).toISOString()};assert.equal(w.snapshot(context,get,true,end).summary,"Clouds increase tonight.");
 console.log("Weather snapshot, units, calm threshold, real history gaps, and outlook passed");

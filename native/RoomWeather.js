@@ -29,7 +29,7 @@ function windText(r,dir){if(r.value===null||r.value<0)return "—";var k=knots(r
     return measure(r,1)+(dir?" "+dir:"");}
 function trend(s){s=String(s||"").toLowerCase().replace(/[_-]/g," ");if(/rising|increasing|up/.test(s))return "↑";
     if(/falling|decreasing|down/.test(s))return "↓";if(/steady|stable/.test(s))return "→";return "";}
-function snapshot(context,get,connected){
+function snapshot(context,get,connected,now){
     context=context||{};var getSafe=connected?get:function(){return null;};
     var w=entity(getSafe,context.weather),a=w&&w.attributes||{},sun=entity(getSafe,"sun.sun");
     var stId=entityId(context,"stationOnline"),st=entity(getSafe,stId);
@@ -54,8 +54,17 @@ function snapshot(context,get,connected){
     var pressureSensor=sensor("pressure"),pressureEntity=pressureSensor&&num(pressureSensor.state)!==null?entityId(context,"pressure"):(w&&num(a.pressure)!==null?context.weather:"");
     var trendSensor=sensor("pressureTrend"), outlookSensor=entity(getSafe,entityId(context,"forecastOutlook")||entityId(context,"summary"));
     var outlookAttributes=outlookSensor&&outlookSensor.attributes||{};
-    var summary=outlookAttributes.summary || outlookAttributes.outlook || outlookAttributes.short_summary || (outlookSensor&&outlookSensor.state) || "";
-    if(typeof summary!=="string" || summary.length>500 || !/[A-Za-z]{2}/.test(summary) || /^\d{4}-\d\d-\d\dT/.test(summary)) summary="";
+    var updated=Date.parse(outlookAttributes.updated_at || (outlookSensor&&outlookSensor.last_updated) || "");
+    var age=(isFinite(now)?now:Date.now())-updated;
+    // A cached narrative must not outlive a stalled source. Actual hourly forecasts
+    // remain available as the fallback; never present an old forecast as current.
+    var freshOutlook=isFinite(age)&&age>=-5*60000&&age<=60*60000;
+    function validNarrative(value,limit){
+        return typeof value==="string"&&value.trim().length>0&&value.length<=limit&&!/^[-+]?[\d.]+$/.test(value.trim())&&!/^\d{4}-\d\d-\d\dT/.test(value)?value.trim():"";
+    }
+    var shortOutlook=freshOutlook?validNarrative(outlookSensor&&outlookSensor.state,500):"";
+    var longOutlook=freshOutlook?validNarrative(outlookAttributes.long_outlook || outlookAttributes.summary || outlookAttributes.outlook || outlookAttributes.short_summary,800):"";
+    var summary=longOutlook||shortOutlook;
     // If an authoritative pressure trend is absent, do not manufacture one; history may be
     // sparse and measurement precision varies. Use only legitimate trend state.
     return {condition:condition,conditionLabel:cond(condition),icon:icon(condition,sun&&sun.state==="below_horizon"),
@@ -64,7 +73,7 @@ function snapshot(context,get,connected){
         wind:windText(wind,compass(direction?direction.state:a.wind_bearing)),gust:gust.value!==null&&gust.value>0?measure(gust,1):"",
         humidity:humidity.value!==null?fmt(humidity.value,0)+(humidity.unit==="%"?"%":humidity.unit?" "+humidity.unit:""):"—",
         dewPoint:temp(dew,1),pressure:pressure,pressureEntity:pressureEntity,pressureTrend:trendSensor?trend(trendSensor.state):"",
-        rainText:rainParts.join(" · "),stationIssue:stationIssue,summary:summary,
+        rainText:rainParts.join(" · "),stationIssue:stationIssue,summary:summary,shortOutlook:shortOutlook,
         connected:!!connected,providerAvailable:!!w};
 }
 function dateMs(v){if(typeof v==="number")return v>1e12?v:v*1000;return Date.parse(v);}
@@ -76,7 +85,7 @@ function dateLabel(ms){var d=new Date(ms),h=d.getHours(),m=d.getMinutes();return
 function isWet(r){return r&&(/rain|pouring|lightning|snow|hail/.test(r.condition)||num(r.precipitation_probability)>=60);}
 function weatherEvidence(r){return r&&(!!ICONS[r.condition]||num(r.precipitation_probability)!==null);}
 function outlook(weather,hourList,dayList,now){
-    var provider=String(weather.summary||"").trim();if(provider&&provider.length<=500)return provider;
+    var provider=String(weather.summary||"").trim();if(provider&&provider.length<=800)return provider;
     var next=hourly(hourList,now).filter(function(r){return dateMs(r.datetime)>=now&&weatherEvidence(r);}).slice(0,12);
     if(!next.length)return "";
     var startWet=isWet({condition:weather.condition}),change=null;

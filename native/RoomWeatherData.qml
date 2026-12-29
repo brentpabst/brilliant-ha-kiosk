@@ -21,12 +21,14 @@ Item {
     property real historyStart: 0
     property real historyEnd: 0
     property string historyKey: ""
+    property real summaryMinute: -1
     readonly property var hourly: Weather.hourly(forecastHours, now.getTime())
     readonly property var daily: Weather.daily(forecastDays, now.getTime())
     readonly property var sparkline: Weather.graph(pressurePoints,historyStart,historyEnd)
     function refreshState(fetchOnChange) {
         var old = historyKey;
-        snapshot = Weather.snapshot(context,function(id){return Ha.get(id);},ready&&Ha.connected);
+        snapshot = Weather.snapshot(context,function(id){return Ha.get(id);},ready&&Ha.connected,now.getTime());
+        summaryMinute = Math.floor(now.getTime()/60000);
         historyKey = snapshot.pressureEntity+"|"+snapshot.pressure.unit;
         if(old!==historyKey) {clearHistory(); if(active&&fetchOnChange!==false) loadHistory();}
     }
@@ -58,6 +60,7 @@ Item {
             historyStart=start; historyEnd=end;
         });
     }
+    onNowChanged: if(active&&snapshot.summary&&Math.floor(now.getTime()/60000)!==summaryMinute) refreshState(false)
     onContextChanged: { clear(); refreshState(false); if(active){loadForecast();loadHistory();} }
     onActiveChanged: { if(active){refreshState(false);loadForecast();loadHistory();}else clear(); }
     onIncludeHistoryChanged: { if(includeHistory&&active)loadHistory();else clearHistory(); }
