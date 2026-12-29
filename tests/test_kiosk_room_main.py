@@ -71,10 +71,21 @@ def run():
             assert page.property('slot')==expected, 'wrong contextual slot: '+str(page.property('slot'))
             assert page.property('weatherSummary')!='—', 'missing current conditions'
             assert page.property('climateSummary')=='74.0°F', 'configured thermostat reading missing'
+            assert find(page,'roomLevelBar') is not None, 'primary dimmable light is missing'
         if capture:
             QMetaObject.invokeMethod(window,"fixtureCapture",Qt.DirectConnection,Q_ARG(QVariant,str(capture/('tab-'+str(i)+'.png'))))
             QTest.qWait(450)
             assert window.property('fixtureCaptured'), 'screenshot not saved'
+        scroll=find(page,'roomScroll')
+        if scroll.property('contentHeight')>scroll.property('height')+20:
+            scroll.setProperty('contentY',scroll.property('contentHeight')-scroll.property('height'))
+            QTest.qWait(250)
+            assert scroll.property('contentY')>0 and window.property('current')==i, 'scroll displaced navigation'
+            if capture:
+                QMetaObject.invokeMethod(window,"fixtureCapture",Qt.DirectConnection,Q_ARG(QVariant,str(capture/('tab-'+str(i)+'-bottom.png'))))
+                QTest.qWait(450)
+                assert window.property('fixtureCaptured'), 'bottom screenshot not saved'
+            scroll.setProperty('contentY',0)
     assert find(window.contentItem(),'nativeNav5') is None, 'room nav has extra destination'
     window.setProperty('displayState','photos');QTest.qWait(350)
     assert window.property('current')==0, 'sleep did not reset to Room'

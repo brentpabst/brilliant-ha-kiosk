@@ -20,7 +20,12 @@ Column {
         width:parent.width;height:71*Theme.u
         Column {
             width:parent.width*.58; spacing:0
-            Label {width:parent.width;size:40;font.family:Theme.displayFont; text:Weather.temp(glance.snapshot.temperature,1);fontSizeMode:Text.HorizontalFit;minimumPixelSize:28*Theme.u}
+            Row {width:parent.width;spacing:2*Theme.u
+                Label {width:Math.min(implicitWidth,parent.width-glanceUnit.implicitWidth-parent.spacing);size:40;font.family:Theme.displayFont
+                    text:Weather.fmt(glance.snapshot.temperature.value,1);fontSizeMode:Text.HorizontalFit;minimumPixelSize:28*Theme.u}
+                Label {id:glanceUnit;size:19;font.family:Theme.displayFont;topPadding:3*Theme.u
+                    text:glance.snapshot.temperature.value!==null?glance.snapshot.temperature.unit:""}
+            }
             Label {width:parent.width;size:13;color:Theme.textDim; text:glance.snapshot.conditionLabel+(glance.highLow?" · H "+Weather.compactTemp(glance.highLow.temperature)+" L "+Weather.compactTemp(glance.highLow.templow):"")}
         }
         Item {

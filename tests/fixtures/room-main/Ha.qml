@@ -76,11 +76,11 @@ Item {
           {ei:"select.room_activity",di:"flair",ai:"room",pl:"flair"},{ei:"cover.vent",di:"flair",ai:"room",pl:"flair"},{ei:"cover.offline",di:"flair",ai:"room",pl:"flair"},
           {ei:"fan.purifier",di:"blueair",ai:"room",pl:"blueair"},{ei:"media_player.room",di:"sonos1",ai:"room",pl:"sonos"},{ei:"media_player.kitchen",di:"sonos2",ai:"kitchen",pl:"sonos"},{ei:"media_player.deck",di:"sonos3",ai:"deck",pl:"sonos"}
         ]};break;
-        case "history/history_during_period":var now=Date.now(), points=[];for(var i=0;i<24;i++)points.push({s:String(29.60+i*.012+(i%3)*.03),lu:(now-(24-i)*3600000)/1000,a:{unit_of_measurement:"inHg"}});r={"sensor.pressure":points};break;
+        case "history/history_during_period":var now=Date.now(), points=[];for(var i=0;i<24;i++)points.push({s:String(rain?30.03-i*.012+(i%3)*.02:29.90+(i%4)*.012),lu:(now-(24-i)*3600000)/1000,a:{unit_of_measurement:"inHg"}});r={"sensor.pressure":points};break;
         case "media_player/browse_media":r={children:[{title:"Evening Jazz",can_play:true,media_content_id:"favorite:demo",media_content_type:"music"}]};break;
         }cb({success:true,result:r});});return id;
     }
-    function getForecast(id,period,cb){var now=Date.now(),out=[];for(var i=0;i<(period==="daily"?7:24);i++)out.push({datetime:new Date(now+i*(period==="daily"?86400000:3600000)).toISOString(),temperature:period==="daily"?52+i:38+Math.round(i*.4),templow:34+i,condition:i%4===0?"rainy":"partlycloudy",precipitation_probability:period==="daily"?20:i%4===0?40:0});Qt.callLater(function(){cb(out)});}
+    function getForecast(id,period,cb){var now=Date.now(),out=[];for(var i=0;i<(period==="daily"?7:24);i++)out.push({datetime:new Date(now+i*(period==="daily"?86400000:3600000)).toISOString(),temperature:period==="daily"?(rain?61-i:52+i):(rain?Math.max(48,57-Math.round(i*.6)):38+Math.round(i*.4)),templow:(rain?49:34)+i,condition:i===0?(rain?"rainy":"clear-night"):rain&&i<7?"rainy":"partlycloudy",precipitation_probability:period==="daily"?20:rain&&i<7?85:0});Qt.callLater(function(){cb(out)});}
     function callService(domain,service,data,entity){calls=calls.concat([{domain:domain,service:service,data:data,entity:entity}]);return ++seq}
     function ring(){return {stream:""}} function stillEntity(id){return id} function stillAge(){return ""} function keepWarm(){} function stillFailed(){}
 }
