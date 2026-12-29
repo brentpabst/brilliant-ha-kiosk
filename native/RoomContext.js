@@ -70,6 +70,7 @@ function registryEntries(raw) {
         return {
             entity:e.ei || e.entity_id, area:e.ai || e.area_id || "", device:e.di || e.device_id || "",
             platform:e.pl || e.platform || "", name:e.en || e.name || e.original_name || "",
+            customName:e.en || e.name || "",
             icon:e.ic || e.icon || "", category:e.ec !== undefined ? e.ec : e.entity_category,
             hidden:!!(e.hb || e.hidden_by)
         };
@@ -93,6 +94,11 @@ function brand(e,dev) { return words([e.platform,dev && dev.manufacturer,dev && 
 function isFlair(e,d) { return /\bflair\b/.test(brand(e,d)); }
 function isSonos(e,d) { return /\bsonos\b/.test(brand(e,d)); }
 function isBlueair(e,d) { return /\bblueair\b/.test(brand(e,d)); }
+function isBrilliantMqtt(e,d) {
+    if(!e || e.platform!=="mqtt") return false;
+    return /\bbrilliant\b/.test(brand(e,d)) || /(?:^|_)brilliant(?:_|$)/i.test(e.entity.split(".")[1]||"") ||
+        array(d&&d.identifiers).some(function(i){return Array.isArray(i) && (i[0]==="brilliant_kiosk" || i[0]==="mqtt" && /^brilliant_[a-f0-9]{12}$/i.test(i[1]||""));});
+}
 function empty(cfg,status) {
     return {enabled:cfg.enabled,ready:false,area:"",areaId:"",floor:"",floorId:"",controls:[],
         climate:"",roomClimate:"",roomActivity:"",roomTemperature:"",temperatureUnit:"",vents:[],airQuality:[],
@@ -218,10 +224,18 @@ function build(cfg,raw,st,legacy,status) {
     var roomTelemetry=entries.filter(function(e){return !e.hidden && local(e) && usable(st,e.entity);});
     var room=roomTelemetry.filter(normalEntry);
     function displayTitle(id,e) {
-        var name=attrs(st,id).friendly_name || e && e.name || titleCase(id.split(".")[1]);
-        // Preserve a user's name; remove only the exact room prefix for the compact room UI.
-        if(result.area && name.toLowerCase().indexOf(result.area.toLowerCase()+" ")===0)
-            name=name.slice(result.area.length+1);
+        // Registry name is the user's explicit override (compact `en` or full `name`).
+        // Do not shorten it, even if the user deliberately includes a room/device prefix.
+        if(e && typeof e.customName==="string" && e.customName.trim()) return e.customName;
+        var name=String(attrs(st,id).friendly_name || e && e.name || titleCase(id.split(".")[1]));
+        var roomPrefix=result.area ? result.area+" " : "";
+        var panelPrefix=roomPrefix+"Panel (MQTT) ";
+        // The stock Brilliant discovery name can include the generic panel device label.
+        // Remove it only on positively identified Brilliant MQTT entities and exact prefix.
+        if(roomPrefix && isBrilliantMqtt(e,e && byDevice[e.device]) && name.toLowerCase().indexOf(panelPrefix.toLowerCase())===0 && name.length>panelPrefix.length)
+            name=name.slice(panelPrefix.length);
+        else if(roomPrefix && name.toLowerCase().indexOf(roomPrefix.toLowerCase())===0 && name.length>roomPrefix.length)
+            name=name.slice(roomPrefix.length);
         return name || id;
     }
     function describe(id,e) {
@@ -240,17 +254,19 @@ function build(cfg,raw,st,legacy,status) {
         var ids=attrs(st,e.entity).entity_id;
         if(!Array.isArray(ids)) return true;
         if(!ids.length || depth>3) return false;
-        return ids.every(function(id){return byEnt[id] && local(byEnt[id]) && normalEntry(byEnt[id]) && groupLocal(byEnt[id],depth+1);});
+        return ids.every(function(id){return domainOf(id)===domainOf(e.entity) && byEnt[id] && local(byEnt[id]) && normalEntry(byEnt[id]) && groupLocal(byEnt[id],depth+1);});
     }
     var specialAir=room.filter(function(e){var d=domainOf(e.entity); return d==="humidifier" || d==="fan" && isBlueair(e,byDevice[e.device]);});
     result.airQuality=specialAir.map(function(e){return describe(e.entity,e);});
     var airIds=result.airQuality.map(function(a){return a.entity;});
     var ids=[];
     room.filter(function(e) {
-        var a=attrs(st,e.entity), n=words(a.friendly_name || e.name || e.entity);
-        // Do not turn arbitrary dangerous equipment into generic lighting controls.
-        if (CONTROL_DOMAINS.indexOf(domainOf(e.entity)) < 0 || airIds.indexOf(e.entity)>=0 || !groupLocal(e,0)) return false;
-        if (domainOf(e.entity)==="switch" && /\b(garage|door|alarm|lock|heater|pump|freeze protection|security|power cycle|reboot|restart)\b/.test(n)) return false;
+        // Generic switches may be privacy, security, HVAC, speaker settings or
+        // service controls even without a diagnostic category. Expose none by
+        // automatic discovery; an intentional ROOM_EXTRA_ENTITIES override (or
+        // the verified, explicitly configured local LOAD_ENTITY) is required.
+        var domain=domainOf(e.entity);
+        if ((domain!=="light" && domain!=="fan") || airIds.indexOf(e.entity)>=0 || !groupLocal(e,0)) return false;
         return true;
     }).forEach(function(e){ids.push(e.entity);});
     cfg.extra.forEach(function(id){if(usable(st,id,CONTROL_DOMAINS) && ids.indexOf(id)<0 && airIds.indexOf(id)<0)ids.push(id);});

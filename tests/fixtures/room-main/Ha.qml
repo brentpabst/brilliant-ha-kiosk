@@ -36,9 +36,14 @@ Item {
     function start(){ Qt.callLater(function(){
         connected=true;status="connected";var now=Date.now();
         states=({
-            "light.fan_light":{state:"on",attributes:{friendly_name:"Fan Light",brightness:191,supported_color_modes:["brightness"]}},
-            "light.ceiling_fan":{state:"on",attributes:{friendly_name:"Ceiling Fan",supported_color_modes:["onoff"]}},
+            "light.fan_light":{state:"on",attributes:{friendly_name:"Example Room Panel (MQTT) Fan Light",brightness:191,supported_color_modes:["brightness"]}},
+            "light.ceiling_fan":{state:"on",attributes:{friendly_name:"Example Room Panel (MQTT) Fan",supported_color_modes:["onoff"]}},
             "light.entry":{state:"off",attributes:{friendly_name:"Entry Light",supported_color_modes:["onoff"]}},
+            "switch.camera_privacy":{state:"off",attributes:{friendly_name:"Camera Privacy"}},
+            "switch.camera_person_detection":{state:"on",attributes:{friendly_name:"Person Detection"}},
+            "switch.speaker_night_sound":{state:"on",attributes:{friendly_name:"Night Sound"}},
+            "switch.hvac_away":{state:"off",attributes:{friendly_name:"Away Mode"}},
+            "switch.panel_voice":{state:"on",attributes:{friendly_name:"Voice Service"}},
             "light.other":{state:"on",attributes:{friendly_name:"Other Room",supported_color_modes:["brightness"],brightness:191}},
             "climate.main":{state:"heat",attributes:{friendly_name:"Lennox",supported_features:9,current_temperature:74,current_humidity:40,temperature:74,min_temp:60,max_temp:85,target_temp_step:1,hvac_modes:["off","heat","cool","auto"],fan_modes:["auto","on","circulate"],fan_mode:"auto",hvac_action:"idle"}},
             "climate.room":{state:"heat",attributes:{friendly_name:"Room Climate",current_temperature:73.2}},
@@ -70,8 +75,11 @@ Item {
         case "get_config":r={unit_system:{temperature:"°F"}};break;
         case "config/device_registry/list":r=[{id:"panel",area_id:"room",manufacturer:"Brilliant"},{id:"lennox",area_id:"room",manufacturer:"Lennox"},{id:"flair",area_id:"room",manufacturer:"Flair"},{id:"blueair",area_id:"room",manufacturer:"Blueair"},{id:"sonos1",area_id:"room",manufacturer:"Sonos"},{id:"sonos2",area_id:"kitchen",manufacturer:"Sonos"},{id:"sonos3",area_id:"deck",manufacturer:"Sonos"}];break;
         case "config/entity_registry/list_for_display":r={entities:[
-          {ei:"light.fan_light",di:"panel",ai:"room",pl:"mqtt",en:"Fan Light",ic:"mdi:ceiling-fan-light"},
-          {ei:"light.ceiling_fan",di:"panel",ai:"room",pl:"mqtt",en:"Ceiling Fan",ic:"mdi:ceiling-fan"},
+          {ei:"light.fan_light",di:"panel",ai:"room",pl:"mqtt",ic:"mdi:ceiling-fan-light"},
+          {ei:"light.ceiling_fan",di:"panel",ai:"room",pl:"mqtt",ic:"mdi:ceiling-fan"},
+          {ei:"switch.camera_privacy",ai:"room",pl:"unifiprotect"},{ei:"switch.camera_person_detection",ai:"room",pl:"unifiprotect"},
+          {ei:"switch.speaker_night_sound",di:"sonos1",ai:"room",pl:"sonos"},{ei:"switch.hvac_away",di:"flair",ai:"room",pl:"flair"},
+          {ei:"switch.panel_voice",di:"panel",ai:"room",pl:"mqtt"},
           {ei:"light.entry",ai:"other",pl:"mqtt",en:"Entry Light"},{ei:"light.other",ai:"other",pl:"mqtt"},
           {ei:"climate.main",di:"lennox",ai:"room",pl:"lennox"},{ei:"climate.room",di:"flair",ai:"room",pl:"flair"},
           {ei:"select.room_activity",di:"flair",ai:"room",pl:"flair"},{ei:"cover.vent",di:"flair",ai:"room",pl:"flair"},{ei:"cover.offline",di:"flair",ai:"room",pl:"flair"},

@@ -921,7 +921,13 @@ device or its configured `LOAD_ENTITY` an HA area; alternatively set `ROOM_AREA`
 to an exact area ID/name (or `ROOM_PANEL_DEVICE` to the panel's HA device registry
 ID). It never guesses a room by a partial name. An entity's explicit area
 takes precedence over its device's area. Hidden, disabled, diagnostic and
-configuration entities are not automatically offered as lighting controls.
+configuration entities are not automatically offered as lighting controls. Only room
+lights and ordinary fans are automatically discovered. Generic `switch` entities
+(including privacy, motion/detection, HVAC and speaker settings) are never
+automatically added; explicitly list intended switches in `ROOM_EXTRA_ENTITIES`.
+Verified physical `LOAD_ENTITY` support remains independent. Registry user-renamed
+entity titles are preserved; recognized Brilliant MQTT-generated panel prefixes
+are omitted from the compact room labels.
 
 | Optional setting | Value |
 |---|---|
