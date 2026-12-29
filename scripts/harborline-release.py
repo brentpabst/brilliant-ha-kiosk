@@ -27,6 +27,7 @@ IMAGE = (
 SOURCES = {
     "v1.7.7-harborline.1": "f1d561f62bd13bcffb22255a479f108f7ed654b3",
     "v1.7.8-harborline.1": "15c920e0341718f6f68618064393ab33b35621f8",
+    "v1.7.8-harborline.2": "34b7349d6d29740798c34710007ee2ef539c1ffd",
 }
 
 

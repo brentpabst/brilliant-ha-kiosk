@@ -32,6 +32,12 @@ HARBORLINE_RELEASES: Mapping[str, PinnedRelease] = {
         sha256="b3f74cfdf485f83b6ad8865be8234887eeacf992e3e0338b0bdcabd58238bc6c",
         size=1894211,
     ),
+    # Exact merged screensaver, ambient weather and alerts source.
+    # 34b7349d6d29740798c34710007ee2ef539c1ffd.
+    "v1.7.8-harborline.2": PinnedRelease(
+        sha256="afde2ef58fadf19552b01273ca9c1a659d32a5229e79cbf0449a4cd0d2eb6c07",
+        size=1899519,
+    ),
 }
 
 
