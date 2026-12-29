@@ -86,6 +86,14 @@ QtObject {
     readonly property color orange: palette.orange
     readonly property color green: palette.green
     readonly property color red: palette.red
+    // Quiet semantic fills are optional for existing schema-v1 custom profiles.
+    function quietFill(role, ink) {
+        var value=palette[role];
+        return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : Qt.tint(card, Qt.rgba(ink.r,ink.g,ink.b,0.12));
+    }
+    readonly property color redSoft: quietFill("redSoft", red)
+    readonly property color orangeSoft: quietFill("orangeSoft", orange)
+    readonly property color greenSoft: quietFill("greenSoft", green)
     readonly property color onAccent: palette.onAccent
     readonly property color heroLine: palette.heroLine
     readonly property color nativeWarning: palette.nativeWarning

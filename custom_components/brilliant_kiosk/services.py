@@ -52,6 +52,20 @@ _VALIDATED_SETTINGS_KEYS = frozenset(
         "SCREENSAVER_LIGHTNING_DISTANCE",
         "SCREENSAVER_STATION_ONLINE",
         "SCREENSAVER_LIGHTNING_ACTIVE",
+        "ROOM_UI",
+        "ROOM_AREA",
+        "ROOM_FLOOR",
+        "ROOM_PANEL_DEVICE",
+        "ROOM_EXTRA_ENTITIES",
+        "ROOM_PRIMARY_CLIMATE",
+        "ROOM_FLOOR_CLIMATE",
+        "ROOM_LOCAL_CLIMATE",
+        "ROOM_ACTIVITY",
+        "ROOM_TEMPERATURE",
+        "ROOM_VENTS",
+        "ROOM_WEATHER_ENTITY",
+        "ROOM_WEATHER_STATION",
+        "ROOM_WEATHER_SENSORS",
     }
 )
 
@@ -95,9 +109,9 @@ async def _set_env(call: ServiceCall) -> None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="nothing_to_change")
     with panel_errors():
         if _VALIDATED_SETTINGS_KEYS.intersection((*changes, *delete)):
-            # Validate the effective theme and weather-alert settings using this panel's setup tool,
-            # without reading or passing any secret setting to the validator. This also
-            # checks related values (the day/night boundaries) when changing just one.
+            # Validate the effective theme, weather-alert and room-layout settings using this
+            # panel's setup tool without reading or passing any secret setting. This also checks
+            # related values (the day/night boundaries) when changing just one.
             effective = {
                 key: value
                 for key, value in (await coordinator.panel.get_settings()).items()

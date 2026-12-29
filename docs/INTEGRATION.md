@@ -1263,3 +1263,10 @@ Logging rule for all services: never log full URLs with query strings; strip `au
 4. Minimum HA version (for `weather.get_forecasts` with `return_response`).
 5. Will the integration provide per-panel MQTT credentials and apply the 9.5 ACL template?
 6. Default `--health-timeout` and the SSH timeout the integration will use (3).
+
+For the opt-in shared native room-first interface, configure `ROOM_UI=1` and
+assign the panel's HA device to its area (or use `ROOM_AREA`); use the existing
+`brilliant_kiosk.set_env` service for optional room, floor, thermostat, speaker
+and weather source overrides described in the manual. The setup tool validates
+these settings before the service writes them. No registry writes or HA helpers
+are needed.

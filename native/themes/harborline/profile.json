@@ -31,7 +31,10 @@
       "heroText": "#FFFDF8",
       "heroMuted": "#C4D4EB",
       "weatherIcon": "#F5C77A",
-      "captureOnRecord": "#FFFDF8"
+      "captureOnRecord": "#FFFDF8",
+      "redSoft": "#F8E7E8",
+      "greenSoft": "#E3F0E8",
+      "orangeSoft": "#F8EBE1"
     },
     "dark": {
       "bg": "#111A29",
@@ -60,7 +63,10 @@
       "heroText": "#FFFDF8",
       "heroMuted": "#C4D4EB",
       "weatherIcon": "#F5C77A",
-      "captureOnRecord": "#17263A"
+      "captureOnRecord": "#17263A",
+      "redSoft": "#412830",
+      "greenSoft": "#1E3C38",
+      "orangeSoft": "#48312F"
     }
   },
   "geometry": {

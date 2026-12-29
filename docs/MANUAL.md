@@ -12,7 +12,7 @@ Everything you need to install, configure, use and maintain the Brilliant → Ho
 1. [Requirements](#1-requirements)
 2. [Installation](#2-installation)
 3. [Using the panel](#3-using-the-panel)
-4. [Editing the screens in Home Assistant](#4-editing-the-screens-in-home-assistant)
+4. [Editing the screens in Home Assistant](#4-editing-the-screens-in-home-assistant), or [shared room-first layout](#shared-room-first-native-layout-opt-in)
 5. [This switch: local control and gestures](#5-this-switch-local-control-and-gestures)
 6. [Display: night mode, screensaver, motion wake, smart dimming](#6-display-night-mode-screensaver-motion-wake-smart-dimming)
 7. [Configuration reference](#7-configuration-reference)
@@ -910,6 +910,62 @@ For tiles that behave like the panel's in a browser, give them HA's tile **featu
 slider on lights (`light-brightness`), −/+ on thermostats (`target-temperature`), and a fan control
 (`climate-fan-modes`). The panel ignores features and view themes, so this changes only how the
 dashboard looks in a browser or the phone app.
+
+### Shared room-first native layout (opt-in)
+
+Set `ROOM_UI=1` on a native panel to use one reusable five-tab interface. Keep
+this setting off for the traditional editable dashboard layout. The opt-in model
+reads HA's accessible entity, device, area, and floor registries. It does not edit
+registries, install helpers, or copy dashboards. Give the panel's existing MQTT
+device or its configured `LOAD_ENTITY` an HA area; alternatively set `ROOM_AREA`
+to an exact area ID/name (or `ROOM_PANEL_DEVICE` to the panel's HA device registry
+ID). It never guesses a room by a partial name. An entity's explicit area
+takes precedence over its device's area. Hidden, disabled, diagnostic and
+configuration entities are not automatically offered as lighting controls.
+
+| Optional setting | Value |
+|---|---|
+| `ROOM_EXTRA_ENTITIES` | Comma-separated light, fan or switch entity IDs, e.g. a hall light outside the room. |
+| `ROOM_FLOOR` | Exact floor ID/name when the area does not already have a floor. |
+| `ROOM_FLOOR_CLIMATE` | Floor-to-primary-thermostat pairs, e.g. `first_floor=climate.main,second_floor=climate.upstairs`; use the same mapping on multiple panels. |
+| `ROOM_PRIMARY_CLIMATE` | A panel-specific authoritative climate entity; overrides the floor mapping. |
+| `ROOM_LOCAL_CLIMATE`, `ROOM_ACTIVITY`, `ROOM_TEMPERATURE` | Local controller, local active status (e.g. a Flair select), and room temperature overrides. |
+| `ROOM_VENTS` | Optional local cover, position-sensor or number entity IDs when vent discovery is ambiguous. |
+| `ROOM_SPEAKERS` | Existing room speaker setting; native music defaults to the first accessible player. Group candidates are registry-verified Sonos speakers only. |
+| `ROOM_WEATHER_ENTITY` | Weather entity; otherwise the existing layout's weather entity or the sole accessible weather entity is used. |
+| `ROOM_WEATHER_STATION` | Optional station device registry ID or one station sensor ID; uses only that device for automatic metric discovery. |
+| `ROOM_WEATHER_SENSORS` | Comma-separated metric-to-entity pairs: `temperature`, `apparentTemperature`, `windSpeed`, `windBearing`, `windGust`, `humidity`, `dewPoint`, `pressure`, `pressureTrend`, `rainRate`, `rainToday`, `rainIntensity`, `summary`, `forecastOutlook` (existing text sensor), `stationOnline`, `isRaining`, `condition`. |
+
+Room discovery refuses ambiguous thermostat/station choices; use explicit
+overrides when needed. A floor thermostat may be elsewhere on that floor;
+the selected room's Flair local controls and vent positions stay room-scoped.
+Blueair fan/purifier and humidifier controls appear only for the assigned room.
+A non-admin HA token needs read access to entities and supported read-only registry
+commands. If registry reads fail, the UI exposes only explicitly configured
+accessible controls, not every entity in HA. It does not use stale control
+targets or alert state across reconnects. The panel’s own explicitly configured
+`LOAD_ENTITY` can remain controllable during an HA outage, but only when the
+local wired-load bridge confirms the same physical output; the UI never uses
+cached remote control targets or guessed wiring. Security/camera behavior stays separate.
+
+The Room glance gives priority to local lighting, then the current local Assist
+voice timers, room playback, or weather. On Weather, the pressure sparkline reads
+actual 24-hour HA recorder data; the outlook uses an optional existing summary
+sensor or the actual HA forecast. The existing `SCREENSAVER_NWS_ENTITY` and
+`SCREENSAVER_LIGHTNING_*` settings share the weather-alert sources with the Room
+and Weather tabs, including expiry, onset, and station availability checks.
+
+**Extension boundaries:** `KIOSK_THEME` and `KIOSK_THEME_MODE` remain independent
+of `ROOM_UI`. Native appearance is driven by validated JSON profiles, not custom
+QML or network assets. Existing custom profiles continue working without the new
+optional quiet status fill roles. `RoomContext` is the read-only registry model;
+`RoomTabPage` and individual `Room*Page` components are the optional composition.
+Legacy dashboard parsing and controls retain their existing entry path when
+`ROOM_UI=0`; the feature does not require any Harborline-specific HA card or
+copied dashboard. This separation keeps the appearance engine, reusable room
+layout, and bundled theme assets independently maintainable.
+
+---
 
 ## 5. This switch: local control and gestures
 

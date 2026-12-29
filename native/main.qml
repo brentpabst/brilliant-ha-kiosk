@@ -7,6 +7,7 @@ import QtQuick.Window 2.15
 import "."
 import "LovelaceLayout.js" as LovelaceLayout
 import "AssistTimers.js" as AssistTimersModel
+import "WeatherEffects.js" as RoomWeatherEffects
 
 Window {
     id: win
@@ -17,6 +18,30 @@ Window {
     property var layout: ({ pages: [] })
     property int current: 0
     property string displayState: "awake"
+
+    // Opt-in native area-aware room layout. Keep the legacy Lovelace/local-layout branch
+    // unchanged for installations that do not explicitly enable ROOM_UI.
+    property string roomEnv: ""
+    RoomContext {
+        id: roomContext; env: win.roomEnv; legacyLayout: win.layout
+        localLoad: ({available:Panel.available,wired:Panel.wired,entity:Panel.loadEntity,name:Panel.name,dims:Panel.dims})
+    }
+    readonly property bool roomFirst: !!roomContext.context.enabled
+    readonly property var roomPages: [
+        { type:"room-first", title:"Room", icon:"home-outline" },
+        { type:"room-first", title:"Lighting", icon:"lightbulb-group-outline" },
+        { type:"room-first", title:"Climate", icon:"thermostat" },
+        { type:"room-first", title:"Music", icon:"music-note-outline" },
+        { type:"room-first", title:"Weather", icon:"weather-partly-cloudy" }
+    ]
+    readonly property var primaryPages: roomFirst ? roomPages : (layout.pages || [])
+    readonly property var navPages: roomFirst ? roomPages : allPages
+    readonly property string weatherEntity: roomFirst ? (roomContext.context.weather || "") : (layout.weather || "")
+    property date roomNow: new Date()
+    Timer { interval:1000; repeat:true; triggeredOnStart:true
+        running:win.roomFirst && win.displayState !== "asleep" && win.displayState !== "photos"
+        onTriggered:win.roomNow = new Date() }
+    RoomAlertState { id:roomAlerts; env:win.roomEnv; now:win.roomNow; active:win.roomFirst }
 
     // The local Wyoming voice daemon is the only timer source. No dashboard or HA registry changes.
     property var assistTimers: []
@@ -40,11 +65,11 @@ Window {
     property bool securityEnabled: false
     readonly property bool securityAllowed: !/^\s*SECURITY_TAB\s*=\s*"?(0|off|false|no)/mi.test(Ha.readFile("/etc/ha-kiosk/kiosk.env"))
     Connections { target: Panel; function onHasSecurityChanged() { if (Panel.hasSecurity && win.securityAllowed) win.securityEnabled = true; } }
-    readonly property int securityIndex: securityEnabled ? (layout.pages || []).length : -1
-    readonly property var allPages: (layout.pages || [])
+    readonly property int securityIndex: securityEnabled ? primaryPages.length : -1
+    readonly property var allPages: primaryPages
         .concat(securityEnabled ? [{ type: "security", title: "Security", icon: "shield-home" }] : [])
         .concat(captureEnabled ? [{ type: "capture", title: "Capture", icon: "microphone" }] : [])
-    readonly property int captureIndex: captureEnabled ? (layout.pages || []).length + (securityEnabled ? 1 : 0) : -1
+    readonly property int captureIndex: captureEnabled ? primaryPages.length + (securityEnabled ? 1 : 0) : -1
     Connections { target: Panel; function onShowSecurity() { if (win.securityIndex >= 0) win.current = win.securityIndex; } }
     property double captureProbeStart: 0
     function captureStatus(cb) {
@@ -92,12 +117,12 @@ Window {
         try { var l = JSON.parse(txt); } catch (e) { console.log("native: bad layout from " + from + ": " + e); return false; }
         if (!l.pages || l.pages.length === 0) return false;
         layoutJson = txt; layout = l;
-        if (current >= l.pages.length + (captureEnabled ? 1 : 0)) current = 0;
+        if (!roomFirst && current >= l.pages.length + (captureEnabled ? 1 : 0)) current = 0;
         console.log("native: layout from " + from + ", " + l.pages.length + " pages");
         return true;
     }
     function fetchLayout() {
-        if (!layoutDashboard) return;
+        if (!layoutDashboard || roomFirst) return;
         Ha.send({ type: "lovelace/config", url_path: layoutDashboard }, function (r) {
             if (!r.success) { console.log("native: dashboard '" + layoutDashboard + "': " + JSON.stringify(r.error)); return; }
             var l = LovelaceLayout.convert(r.result, function (e) {
@@ -124,6 +149,7 @@ Window {
 
     Component.onCompleted: {
         var themeEnv=Ha.readFile("/etc/ha-kiosk/kiosk.env");
+        roomEnv=themeEnv;
         Theme.configure(themeEnv, function(url) { return Ha.readUrl(url); });
         localVoice = /^\s*KIOSK_VOICE\s*=\s*"?1"?\s*$/m.test(themeEnv);
         if(Theme.custom) {
@@ -155,7 +181,7 @@ Window {
         cacheBuffer: width * 12
         clip: true
         opacity: Ha.connected ? 1 : 0.6        // stale data while offline (the panel's own light still works)
-        interactive: win.displayState !== "asleep" && win.displayState !== "photos" && !Panel.multi
+        interactive: !win.roomFirst && win.displayState !== "asleep" && win.displayState !== "photos" && !Panel.multi
         model: win.allPages
         onCurrentIndexChanged: if (currentIndex >= 0 && currentIndex !== win.current) win.current = currentIndex
         delegate: Loader {
@@ -163,10 +189,17 @@ Window {
             // Draw only pages that are (partly) on screen; off-screen pages stay loaded but cost nothing.
             visible: x + width > pages.contentX && x < pages.contentX + pages.width
             asynchronous: index !== 0
-            sourceComponent: modelData.type === "security" ? securityPage : modelData.type === "capture" ? capturePage
+            sourceComponent: modelData.type === "room-first" ? roomPage : modelData.type === "security" ? securityPage : modelData.type === "capture" ? capturePage
                 : (modelData.type === "music" || modelData.type === "sonos") ? musicPage : gridPage
             property var spec: modelData
             property int pageIndex: index
+        }
+        Component { id: roomPage
+            RoomTabPage { objectName:"roomTab"+tab; tab:parent.pageIndex; context:roomContext.context; now:win.roomNow
+                active:win.roomFirst && win.current===tab && win.displayState!=="asleep" && win.displayState!=="photos"
+                timers:tab===0?win.assistTimers:[]; alerts:roomAlerts.rows; effectMode:RoomWeatherEffects.mode(win.roomEnv)
+                onNavigate:win.current=index
+            }
         }
         Component { id: gridPage
             Page { spec: parent.spec; weatherEntity: win.layout.weather || ""; insideEntity: win.layout.insideTemp || ""
@@ -258,7 +291,7 @@ Window {
         anchors.centerIn: pages
         width: parent.width - 48 * Theme.u
         spacing: 10 * Theme.u
-        visible: (win.layout.pages || []).length === 0
+        visible: !win.roomFirst && (win.layout.pages || []).length === 0
         Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 48; name: "view-dashboard-outline"; color: Theme.textDim }
         Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 18; font.weight: Font.DemiBold
                 text: win.layoutDashboard ? "Dashboard \"" + win.layoutDashboard + "\" has nothing to show yet"
@@ -280,9 +313,10 @@ Window {
         Row {
             anchors.fill: parent
             Repeater {
-                model: win.allPages
+                model: win.navPages
                 Item {
-                    width: tabs.width / Math.max(1, win.allPages.length); height: tabs.height
+                    objectName: "nativeNav" + index
+                    width: tabs.width / Math.max(1, win.navPages.length); height: tabs.height
                     readonly property bool sel: index === win.current
                     Rectangle {
                         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
@@ -294,7 +328,7 @@ Window {
                         Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 26; name: modelData.icon
                                color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                         Label { anchors.horizontalCenter: parent.horizontalCenter; size: 11; text: modelData.title; visible: win.tabLabels
-                                width: Math.min(implicitWidth, tabs.width / Math.max(1, win.allPages.length) - 4 * Theme.u)
+                                width: Math.min(implicitWidth, tabs.width / Math.max(1, win.navPages.length) - 4 * Theme.u)
                                 color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                     }
                     MouseArea { anchors.fill: parent; onClicked: win.current = index }
@@ -455,7 +489,7 @@ Window {
         anchors.fill: parent; z: 90
         active: win.displayState === "photos"
         visible: active
-        weatherEntity: win.layout.weather || ""
+        weatherEntity: win.weatherEntity
     }
     Item {
         anchors.fill: parent; z: 100
@@ -482,7 +516,7 @@ Window {
         onLoaded: { item.weatherEntity = Qt.binding(function () { return win.layout.weather || ""; });
                     item.closed.connect(function () { weatherPage.active = false; }); }
         Connections { target: Panel
-            function onShowWeather() { if (win.layout.weather) weatherPage.active = true; }
+            function onShowWeather() { if(win.roomFirst) win.current=4; else if (win.layout.weather) weatherPage.active = true; }
             function onGoHome() { weatherPage.active = false; } }
     }
 

@@ -33,6 +33,11 @@ ROLES = {
     "navSelected": "harborline-accent",
     "captureOnRecord": "harborline-on-accent",
 }
+OPTIONAL_ROLES = {
+    "redSoft": "ha-color-fill-danger-quiet-resting",
+    "greenSoft": "ha-color-fill-success-quiet-resting",
+    "orangeSoft": "harborline-caution-bg",
+}
 GLOBAL = {
     "hero": "harborline-hero-background",
     "heroText": "harborline-hero-text",
@@ -53,6 +58,9 @@ def update(source: Path, target: Path) -> None:
         palette = profile["palette"][mode]
         for role, key in ROLES.items():
             palette[role] = colors[key]
+        for role, key in OPTIONAL_ROLES.items():
+            if key in colors:
+                palette[role] = colors[key]
         for role, key in GLOBAL.items():
             palette[role] = common[key]
         palette["weatherIcon"] = "#F5C77A"  # warm icon on both branded navy hero modes
