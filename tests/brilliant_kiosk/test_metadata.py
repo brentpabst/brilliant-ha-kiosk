@@ -63,7 +63,7 @@ def test_manifest_links_and_quality_scale() -> None:
     base = "https://github.com/brentpabst/brilliant-ha-kiosk"
     # Fork distribution documents its distinct channel and reports fork-specific issues.
     assert manifest["documentation"] == f"{base}/blob/main/docs/home-assistant-integration.md"
-    assert manifest["version"] == "0.5.11+harborline.3"
+    assert manifest["version"] == "0.5.11+harborline.4"
     assert manifest["issue_tracker"] == f"{base}/issues"
     assert (
         manifest["quality_scale"] == "platinum"

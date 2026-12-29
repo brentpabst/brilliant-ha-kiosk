@@ -38,6 +38,12 @@ HARBORLINE_RELEASES: Mapping[str, PinnedRelease] = {
         sha256="afde2ef58fadf19552b01273ca9c1a659d32a5229e79cbf0449a4cd0d2eb6c07",
         size=1899519,
     ),
+    # Exact merged shared room-first native layout and preflight fixes.
+    # 2e33731ae15337bafbc930b4462e53e3ed24ae15.
+    "v1.7.8-harborline.3": PinnedRelease(
+        sha256="1a6cae85bc4cdd26105fd33786745de2e73de04a4d424583750628e32dd09e15",
+        size=1938279,
+    ),
 }
 
 

@@ -186,8 +186,14 @@ class WorkflowTests(unittest.TestCase):
         assert (
             screensaver.sha256 == "afde2ef58fadf19552b01273ca9c1a659d32a5229e79cbf0449a4cd0d2eb6c07"
         )
+        room_first = release.reviewed_plan("v1.7.8-harborline.3")
+        assert room_first.source == "2e33731ae15337bafbc930b4462e53e3ed24ae15"
+        assert room_first.size == 1938279
+        assert (
+            room_first.sha256 == "1a6cae85bc4cdd26105fd33786745de2e73de04a4d424583750628e32dd09e15"
+        )
         with self.assertRaises(release.Refused):
-            release.reviewed_plan("v1.7.8-harborline.3")
+            release.reviewed_plan("v1.7.8-harborline.4")
         with self.assertRaises(release.Refused):
             release.reviewed_plan("v1.7.7")
         with self.assertRaises(release.Refused):
@@ -218,7 +224,7 @@ class WorkflowTests(unittest.TestCase):
         inputs = workflow["on"]["workflow_dispatch"]["inputs"]
         assert inputs["publish"]["default"] is False
         assert set(inputs["tag"]["options"]) == set(release.SOURCES)
-        assert inputs["tag"]["default"] == "v1.7.8-harborline.2"
+        assert inputs["tag"]["default"] == "v1.7.8-harborline.3"
         assert workflow["permissions"] == {"contents": "read"}
         verify = workflow["jobs"]["verify"]
         publish = workflow["jobs"]["publish"]
