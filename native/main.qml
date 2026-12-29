@@ -94,13 +94,30 @@ Window {
             }
         });
     }
+    // Theme selection affects presentation only; the upstream page model remains authoritative.
+    function refreshThemeAppearance() {
+        if (Theme.custom && Theme.requestedMode === "auto")
+            Theme.refreshAppearance(Ha.connected, Theme.autoSettings.sensor ? Ha.get(Theme.autoSettings.sensor) : null,
+                                    Ha.get("sun.sun"), new Date());
+    }
     Connections {
         target: Ha
-        function onStatesLoaded() { win.fetchLayout(); }
+        function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }
+        function onConnectedChanged() { win.refreshThemeAppearance(); }
+        function onEntityUpdated(id) {
+            if (Theme.custom && Theme.autoSettings && (id === "sun.sun" || id === Theme.autoSettings.sensor))
+                win.refreshThemeAppearance();
+        }
         function onLovelaceUpdated(p) { if (p === win.layoutDashboard) win.fetchLayout(); }
     }
 
     Component.onCompleted: {
+        var themeEnv = Ha.readFile("/etc/ha-kiosk/kiosk.env");
+        Theme.configure(themeEnv, function (url) { return Ha.readUrl(url); });
+        if (Theme.custom) {
+            Theme.appearanceSettings(themeEnv, Ha.readFile("/var/lib/ha-kiosk/overrides.env"));
+            refreshThemeAppearance();
+        }
         Theme.u = Math.max(1, Math.min(width, height) / 360);
         var m = /^\s*LAYOUT_DASHBOARD\s*=\s*"?([A-Za-z0-9_-]+)/m.exec(Ha.readFile("/etc/ha-kiosk/kiosk.env"));
         layoutDashboard = m ? m[1] : "";
@@ -161,6 +178,10 @@ Window {
     // Re-read so a change from HA applies without restarting the UI.
     Timer { interval: 5000; running: !pages.moving; repeat: true; triggeredOnStart: true
         onTriggered: {
+            if (Theme.custom) {
+                Theme.appearanceSettings(Ha.readFile("/etc/ha-kiosk/kiosk.env"), Ha.readFile("/var/lib/ha-kiosk/overrides.env"));
+                win.refreshThemeAppearance();
+            }
             var re = /^\s*TEXT_SCALE\s*=\s*"?([0-9.]+)/m, v = 1;
             var m = re.exec(Ha.readFile("/var/lib/ha-kiosk/overrides.env")) || re.exec(Ha.readFile("/etc/ha-kiosk/kiosk.env"));
             if (m && !isNaN(parseFloat(m[1]))) v = Math.max(0.8, Math.min(1.6, parseFloat(m[1])));
@@ -237,7 +258,7 @@ Window {
         id: tabs
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: win.tabLabels ? 62 * Theme.u + Theme.grow(11) : 52 * Theme.u
-        color: "#121418"
+        color: Theme.nav
         Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.border }
         Row {
             anchors.fill: parent
@@ -249,10 +270,10 @@ Window {
                     Column {
                         anchors.centerIn: parent; spacing: 2 * Theme.u
                         Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 26; name: modelData.icon
-                               color: parent.parent.sel ? Theme.amber : Theme.textDim }
+                               color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                         Label { anchors.horizontalCenter: parent.horizontalCenter; size: 11; text: modelData.title; visible: win.tabLabels
                                 width: Math.min(implicitWidth, tabs.width / Math.max(1, win.allPages.length) - 4 * Theme.u)
-                                color: parent.parent.sel ? Theme.amber : Theme.textDim }
+                                color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                     }
                     MouseArea { anchors.fill: parent; onClicked: win.current = index }
                 }

@@ -53,7 +53,7 @@ Item {
         if (c === "fog") return "fog";
         return "cloud";                   // cloudy, partlycloudy, windy, unknown
     }
-    readonly property var colors: (palettes[group(condition)] || palettes.cloud)[phase === "day" && condition === "clear-night" ? "night" : phase]
+    readonly property var colors: Theme.custom ? [Theme.hero, Theme.heroLine] : (palettes[group(condition)] || palettes.cloud)[phase === "day" && condition === "clear-night" ? "night" : phase]
 
     // 'base' shows the current sky; 'fade' brings the next one in over 3 s, then hands it over.
     onColorsChanged: { fade.topColor = colors[0]; fade.bottomColor = colors[1]; fadeIn.restart(); }

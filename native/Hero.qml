@@ -13,6 +13,7 @@ Item {
     property var hourly: []
     readonly property string note: WeatherNote.note(hourly, w ? w.state : "", 12)
     property date now: new Date()
+    readonly property bool themedSky: Theme.custom && sky.mode !== "off"
     height: col.height
 
     readonly property var condIcon: ({
@@ -56,14 +57,15 @@ Item {
                     + (lockRow.visible ? lockRow.height + 4 * Theme.u : 0)
             // BETA: animated sky behind the clock and current weather (WEATHER_FX in kiosk.env).
             Sky {
+                id: sky
                 anchors { fill: parent; margins: -10 * Theme.u }
                 z: -1
                 condition: hero.w ? hero.w.state : ""
                 running: hero.visible
                 onTapped: Panel.showWeather()
             }
-            Label { id: clock; size: 64; font.weight: Font.Light; text: Qt.formatTime(hero.now, "h:mm AP").replace(/\s*[AP]M$/i, "") }
-            Label { id: date; anchors.top: clock.bottom; size: 16; color: Theme.textDim; text: Qt.formatDate(hero.now, "dddd, MMMM d") }
+            Label { id: clock; size: 64; font.family: Theme.displayFont; font.weight: Theme.custom ? Font.Normal : Font.Light; color: hero.themedSky ? Theme.heroText : Theme.text; text: Qt.formatTime(hero.now, "h:mm AP").replace(/\s*[AP]M$/i, "") }
+            Label { id: date; anchors.top: clock.bottom; size: 16; color: hero.themedSky ? Theme.heroMuted : Theme.textDim; text: Theme.custom ? Qt.formatDate(hero.now, "dddd, MMMM d").toUpperCase() : Qt.formatDate(hero.now, "dddd, MMMM d") }
             // Ring Alarm mode from Brilliant's own Ring integration (read-only).
             Row {
                 id: alarmRow
@@ -127,13 +129,13 @@ Item {
                 spacing: 2 * Theme.u
                 Row {
                     anchors.right: parent.right; spacing: 6 * Theme.u
-                    Icon { size: 34; color: Theme.amber; name: hero.w ? (hero.condIcon[hero.w.state] || "weather-cloudy") : "weather-cloudy"; anchors.verticalCenter: parent.verticalCenter }
-                    Label { size: 30; font.weight: Font.Light; text: hero.w ? Math.round(hero.w.attributes.temperature) + "°" : "--" }
+                    Icon { size: 34; color: hero.themedSky ? Theme.weatherIcon : Theme.amber; name: hero.w ? (hero.condIcon[hero.w.state] || "weather-cloudy") : "weather-cloudy"; anchors.verticalCenter: parent.verticalCenter }
+                    Label { size: 30; font.family: Theme.displayFont; font.weight: Theme.custom ? Font.Normal : Font.Light; color: hero.themedSky ? Theme.heroText : Theme.text; text: hero.w ? Math.round(hero.w.attributes.temperature) + "°" : "--" }
                 }
-                Label { anchors.right: parent.right; size: 12; color: Theme.textDim; text: hero.w ? hero.cond(hero.w.state) : "" }
-                Label { anchors.right: parent.right; size: 12; color: Theme.textDim
+                Label { anchors.right: parent.right; size: 12; color: hero.themedSky ? Theme.heroMuted : Theme.textDim; text: hero.w ? hero.cond(hero.w.state) : "" }
+                Label { anchors.right: parent.right; size: 12; color: hero.themedSky ? Theme.heroMuted : Theme.textDim
                         text: hero.inside ? "Inside " + Math.round(parseFloat(hero.inside.state)) + "°" : "" }
-                Label { anchors.right: parent.right; size: 12; color: Theme.text; visible: hero.note !== ""; text: hero.note }
+                Label { anchors.right: parent.right; size: 12; color: hero.themedSky ? Theme.heroText : Theme.text; visible: hero.note !== ""; text: hero.note }
             }
         }
 

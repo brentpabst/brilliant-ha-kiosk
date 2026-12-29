@@ -114,9 +114,9 @@ Item {
                 height: 30 * Theme.u; width: pillText.implicitWidth + 30 * Theme.u; radius: height / 2
                 color: Theme.red
                 Rectangle { x: 10 * Theme.u; anchors.verticalCenter: parent.verticalCenter
-                            width: 8 * Theme.u; height: width; radius: width / 2; color: "white" }
+                            width: 8 * Theme.u; height: width; radius: width / 2; color: Theme.captureOnRecord }
                 Label { id: pillText; x: 22 * Theme.u; anchors.verticalCenter: parent.verticalCenter
-                        size: 12; font.weight: Font.DemiBold; color: "white"
+                        size: 12; font.weight: Font.DemiBold; color: Theme.captureOnRecord
                         text: page.st.source === "ha" ? "Recording · Requested by Home Assistant" : "Recording" }
             }
         }
@@ -132,7 +132,7 @@ Item {
             opacity: page.reachable && !page.processing ? 1 : 0.5
             Icon { anchors.centerIn: parent; size: 64
                    name: page.recording ? "stop" : "microphone"
-                   color: page.recording ? "white" : Theme.amber }
+                   color: page.recording ? Theme.captureOnRecord : (Theme.custom ? Theme.blue : Theme.amber) }
             MouseArea {
                 id: bigMa; anchors.fill: parent
                 enabled: page.reachable && !page.processing && !page.busyCall
@@ -185,7 +185,7 @@ Item {
                 model: [ { label: "Snapshot", icon: "camera", path: "/snapshot" },
                          { label: "Video clip", icon: "video", path: "/start?kind=video" } ]
                 Rectangle {
-                    width: 140 * Theme.u; height: 56 * Theme.u; radius: Theme.radius
+                    width: 140 * Theme.u; height: 56 * Theme.u; radius: Theme.custom ? Theme.controlRadius : Theme.radius
                     readonly property bool ok: page.reachable && !page.recording && !page.processing && !page.busyCall
                     color: vma.pressed ? Theme.cardPressed : Theme.card
                     border.color: Theme.border
@@ -203,7 +203,7 @@ Item {
         Rectangle {
             visible: page.video
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 200 * Theme.u; height: 44 * Theme.u; radius: Theme.radius; color: Theme.card
+            width: 200 * Theme.u; height: 44 * Theme.u; radius: Theme.custom ? Theme.controlRadius : Theme.radius; color: Theme.card
             Label { anchors.centerIn: parent; text: page.previewing ? "Close camera preview" : "Preview panel camera" }
             MouseArea {
                 anchors.fill: parent

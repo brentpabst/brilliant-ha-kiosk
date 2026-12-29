@@ -98,7 +98,9 @@ Rectangle {
     // main.qml sets the entity after this page has loaded, so there is nothing to fetch before that.
     onWeatherEntityChanged: if (weatherEntity) load()
 
+    readonly property bool themedSky: Theme.custom && weatherSky.mode !== "off"
     Sky {
+        id: weatherSky
         anchors.fill: parent
         radius: 0
         fxSize: 1.8
@@ -148,17 +150,17 @@ Rectangle {
                 Column {
                     id: nowCol
                     spacing: 2 * Theme.u
-                    Label { size: 15; color: Theme.textDim
+                    Label { size: 15; color: wp.themedSky ? Theme.heroMuted : Theme.textDim
                             text: wp.h ? WeatherNote.hourText(new Date(wp.h.datetime)) + " forecast" : "Now" }
                     Row {
                         spacing: 10 * Theme.u
-                        Icon { size: 46; color: Theme.amber; anchors.verticalCenter: parent.verticalCenter
+                        Icon { size: 46; color: wp.themedSky ? Theme.weatherIcon : Theme.amber; anchors.verticalCenter: parent.verticalCenter
                                name: wp.condIcon[wp.h ? wp.h.condition : (wp.w ? wp.w.state : "")] || "weather-cloudy" }
-                        Label { size: 64; font.weight: Font.Light
+                        Label { size: 64; font.family: Theme.displayFont; font.weight: Theme.custom ? Font.Normal : Font.Light; color: wp.themedSky ? Theme.heroText : Theme.text
                                 text: { var t = wp.h ? wp.h.temperature : wp.a("temperature"); return t !== undefined ? Math.round(t) + "°" : "--"; } }
                     }
-                    Label { size: 20; text: wp.cond(wp.h ? wp.h.condition : (wp.w ? wp.w.state : "")) }
-                    Label { size: 15; color: Theme.text; visible: wp.note !== "" && !wp.h; text: wp.note }
+                    Label { size: 20; color: wp.themedSky ? Theme.heroText : Theme.text; text: wp.cond(wp.h ? wp.h.condition : (wp.w ? wp.w.state : "")) }
+                    Label { size: 15; color: wp.themedSky ? Theme.heroText : Theme.text; visible: wp.note !== "" && !wp.h; text: wp.note }
                 }
             }
 
@@ -182,7 +184,7 @@ Rectangle {
                        sub: wp.sun ? "Sunset " + wp.clock(wp.sun.attributes.next_setting) : "" }
                 Stat { icon: wp.moon.icon; title: "Moon"; value: wp.moon.lit + "%"; sub: wp.moon.name }
             }
-            Label { visible: wp.daylight !== ""; size: 12; color: Theme.textDim; leftPadding: 4 * Theme.u
+            Label { visible: wp.daylight !== ""; size: 12; color: wp.themedSky ? Theme.heroMuted : Theme.textDim; leftPadding: 4 * Theme.u
                     text: "Daylight " + wp.daylight }
 
             // 24-hour chart: temperature line + rain-chance bars. Drag along it to preview the sky.
@@ -193,6 +195,7 @@ Rectangle {
                 Label { x: 12 * Theme.u; y: 8 * Theme.u; size: 12; color: Theme.textDim; text: "NEXT 24 HOURS · drag to preview the sky" }
                 Canvas {
                     id: chart
+                    Connections { target: Theme; function onModeChanged() { chart.requestPaint(); } }
                     anchors { fill: parent; topMargin: 30 * Theme.u; bottomMargin: 22 * Theme.u; leftMargin: 14 * Theme.u; rightMargin: 14 * Theme.u }
                     property var pts: wp.hourly
                     property int mark: wp.sel
@@ -208,7 +211,7 @@ Rectangle {
                         if (hi - lo < 4) { hi += 2; lo -= 2; }
                         var top = 16 * Theme.u, bot = height - 4 * Theme.u;
                         var yAt = function (t) { return bot - (t - lo) / (hi - lo) * (bot - top); };
-                        c.fillStyle = "#3a5e8a";                         // rain-chance bars
+                        c.fillStyle = Theme.custom ? Theme.info : "#3a5e8a";                         // rain-chance bars
                         var bw = Math.max(2, width / n * 0.55);
                         for (i = 0; i < n; i++) {
                             var pp = d[i].precipitation_probability || 0;

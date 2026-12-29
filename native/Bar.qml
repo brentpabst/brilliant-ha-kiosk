@@ -20,14 +20,14 @@ Rectangle {
     signal tapped()
 
     height: 40 * Theme.u + Theme.grow(12)
-    radius: 10 * Theme.u
+    radius: Theme.custom ? Theme.controlRadius : 10 * Theme.u
     color: Theme.track
 
     Rectangle {
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
         width: Math.max(parent.radius * 2, parent.width * bar.shown)
         radius: parent.radius
-        color: Qt.rgba(bar.fill.r, bar.fill.g, bar.fill.b, 0.9)
+        color: Theme.custom ? bar.fill : Qt.rgba(bar.fill.r, bar.fill.g, bar.fill.b, 0.9)
         visible: bar.shown > 0
     }
     Label {
@@ -35,6 +35,19 @@ Rectangle {
         size: 12
         color: Theme.text
         text: Math.round(bar.shown * 100) + "%"
+    }
+    Item {
+        id: filledTextClip
+        visible: Theme.custom
+        anchors { left: bar.left; top: bar.top; bottom: bar.bottom }
+        width: bar.shown > 0 ? Math.max(bar.radius * 2, bar.width * bar.shown) : 0
+        clip: true
+        Label {
+            x: bar.width - width - 10 * Theme.u
+            anchors.verticalCenter: filledTextClip.verticalCenter
+            size: 12; color: Theme.onAccent
+            text: Math.round(bar.shown * 100) + "%"
+        }
     }
     MouseArea {
         id: drag
