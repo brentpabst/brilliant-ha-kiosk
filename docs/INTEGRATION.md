@@ -1268,5 +1268,7 @@ For the opt-in shared native room-first interface, configure `ROOM_UI=1` and
 assign the panel's HA device to its area (or use `ROOM_AREA`); use the existing
 `brilliant_kiosk.set_env` service for optional room, floor, thermostat, speaker
 and weather source overrides described in the manual. The setup tool validates
-these settings before the service writes them. No registry writes or HA helpers
+these settings before the service writes them. Automatic room discovery excludes
+generic switches; opt in only intended switches using `ROOM_EXTRA_ENTITIES`,
+or the independently verified local `LOAD_ENTITY`. No registry writes or HA helpers
 are needed.

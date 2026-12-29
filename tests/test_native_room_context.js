@@ -20,12 +20,20 @@ const raw={areas:[{area_id:"den",name:"Den",floor_id:"upper"},{area_id:"hall",na
    {id:"office",area_id:"office"},{id:"air",area_id:"den",manufacturer:"Blueair"},{id:"otherair",area_id:"office",manufacturer:"Blueair"},
    {id:"weatherStation",manufacturer:"Weatherflow"}],
  entities:{entities:e},config:{unit_system:{temperature:"°F"}}};
-row(state("light.fan_light","Den Fan Light"),"panel","mqtt");
-row(state("light.ceiling_fan","Den Ceiling Fan",{supported_color_modes:["onoff"]}),"panel","mqtt");
+row(state("light.fan_light","Den Panel (MQTT) Fan Light"),"panel","mqtt");
+row(state("light.ceiling_fan","Den Panel (MQTT) Fan",{supported_color_modes:["onoff"]}),"panel","mqtt");
 row(state("light.entry","Hall Entry"),"panel","mqtt",{ai:"hall"});
 row(state("light.hidden","Den Hidden"),"panel","mqtt",{hb:true});
 row(state("switch.debug","Debug"),"panel","mqtt",{ec:1});
 row(state("switch.alarm","Alarm Disconnect"),"panel","mqtt");
+row(state("switch.camera_privacy","Camera Privacy"),"panel","unifiprotect");
+row(state("switch.camera_person_detection","Person Detection"),"panel","unifiprotect");
+row(state("switch.camera_motion","Motion Detection"),"panel","unifiprotect");
+row(state("switch.speaker_night_sound","Night Sound"),"speaker","sonos");
+row(state("switch.hvac_mode","Away Mode"),"flair","flair");
+row(state("switch.panel_voice","Voice Service"),"panel","mqtt");
+row(state("switch.task_lamp","Task Lamp"),"panel","mqtt");
+row(state("light.mixed_group","Den Mixed Group",{entity_id:["light.fan_light","switch.camera_privacy"]}),"panel","group");
 row(state("light.group","Den All",{entity_id:["light.fan_light","light.entry"]}),"panel","group");
 row(state("climate.floor","Upper Thermostat"),"lennox","lennox");
 row(state("climate.local","Den Room Controller"),"flair","flair");
@@ -53,6 +61,16 @@ function plain(v){return JSON.parse(JSON.stringify(v));}
 assert.equal(m.areaId,"den"); assert.equal(m.floorId,"upper");
 assert.deepEqual(plain(m.controls.map(x=>x.entity)),["light.fan_light","light.ceiling_fan","light.entry"]);
 assert.equal(m.controls[0].icon,"ceiling-fan-light"); assert.equal(m.controls[1].icon,"ceiling-fan");
+assert.equal(m.controls[0].title,"Fan Light"); assert.equal(m.controls[1].title,"Fan");
+const explicitSwitch=model.settings("ROOM_UI=1\nROOM_AREA=den\nROOM_EXTRA_ENTITIES=switch.task_lamp");
+const switchIds=plain(model.build(explicitSwitch,raw,s,{},"ready").controls.map(c=>c.entity));
+assert.deepEqual(switchIds,["light.fan_light","light.ceiling_fan","switch.task_lamp"]);
+const renamed=e.find(x=>x.ei==="light.fan_light");renamed.en="Den Reading Lamp";
+assert.equal(model.build(cfg,raw,s,{},"ready").controls.find(c=>c.entity==="light.fan_light").title,"Den Reading Lamp");delete renamed.en;
+const fullRegistry={...raw,entities:[{entity_id:"light.fan_light",device_id:"panel",platform:"mqtt",name:"Den Custom Lamp"}]};
+assert.equal(model.build(cfg,fullRegistry,s,{},"ready").controls.find(c=>c.entity==="light.fan_light").title,"Den Custom Lamp");
+const otherDevice={...raw,devices:[{id:"panel",area_id:"den",manufacturer:"Other",identifiers:[["mqtt","testpanel"]]}],entities:{entities:[{ei:"light.fan_light",di:"panel",pl:"mqtt"}]}};
+assert.equal(model.build(cfg,otherDevice,s,{},"ready").controls.find(c=>c.entity==="light.fan_light").title,"Panel (MQTT) Fan Light");
 assert.equal(m.climate,"climate.floor"); assert.equal(m.roomClimate,"climate.local");
 assert.equal(m.roomActivity,"select.active");assert.equal(m.roomTemperature,"sensor.room_temperature");
 assert.equal(m.temperatureUnit,"°F"); assert.equal(m.vents[0].positionEntity,"sensor.vent_position");

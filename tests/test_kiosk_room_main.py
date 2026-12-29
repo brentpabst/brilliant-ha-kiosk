@@ -73,6 +73,8 @@ def run():
             assert page.property('weatherSummary')!='—', 'missing current conditions'
             assert page.property('climateSummary')=='74.0°F', 'configured thermostat reading missing'
             assert find(page,'roomLevelBar') is not None, 'primary dimmable light is missing'
+            assert window.property('fixtureControlIds')=='light.fan_light,light.ceiling_fan,light.entry', 'uncategorized nonlighting switch exposed'
+            assert window.property('fixtureControlLabels')=='Fan Light|Fan|Entry Light', 'Brilliant MQTT generic device prefix was not removed'
         if capture:
             QMetaObject.invokeMethod(window,"fixtureCapture",Qt.DirectConnection,Q_ARG(QVariant,str(capture/('tab-'+str(i)+'.png'))))
             QTest.qWait(450)
@@ -141,6 +143,7 @@ def prepare_fixture(fixture: Path, theme: str, mode: str, variant: str) -> None:
     Rectangle { anchors.fill: parent; z:-100; color:Theme.bg }
     property bool fixtureCaptured: false
     property string fixtureControlIds: roomContext.context.controls.map(function(c){return c.entity;}).join(",")
+    property string fixtureControlLabels: roomContext.context.controls.map(function(c){return c.title;}).join("|")
     property string fixtureLocalDebug: JSON.stringify({configured:roomContext.settings.load,local:roomContext.localLoad,enabled:roomContext.settings.enabled,controls:roomContext.context.controls})
     function fixtureOffline(confirmed) {
         Ha.connected=false; Ha.statesReady=false;
