@@ -33,4 +33,7 @@ assert.equal(m.vent(st("open",{current_position:100}),null).label,"100% Open");
 assert.equal(m.vent(st("unavailable",{}),st("99",{unit_of_measurement:"%"})).label,"Offline");
 assert.equal(m.vent(null,st("0",{unit_of_measurement:"%"})).label,"0% Open");
 assert.equal(m.vent(st("open",{}),st("22",{unit_of_measurement:"°F"})).value,null);
+assert.equal(m.ventTitle({title:"Offline"},1),"Vent 2");
+assert.equal(m.ventTitle({title:"Vent"},0),"Vent 1");
+assert.equal(m.ventTitle({title:"East Register"},0),"East Register");
 console.log("room control model assertions passed");

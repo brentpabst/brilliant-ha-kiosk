@@ -83,6 +83,10 @@ function activityCommand(id,s) {
     }
     return null;
 }
+function ventTitle(entry,index) {
+    var value=String(entry&&entry.title||"").trim();
+    return !value||/^(vent|offline|unavailable|unknown)$/i.test(value)?"Vent "+(index+1):value;
+}
 function vent(s,position) {
     if(!available(s) && !available(position))return {value:null,label:"Offline",available:false};
     if(s && !available(s))return {value:null,label:"Offline",available:false};
@@ -91,4 +95,4 @@ function vent(s,position) {
     if(available(s))return {value:null,label:title(s.state),available:true};
     return {value:null,label:"Position unavailable",available:true};
 }
-if(typeof module !== "undefined")module.exports={numeric,available,domain,title,kind,symbol,slider,levelCommand,modeOptions,setpoints,temperatureCommand,activity,activityCommand,vent};
+if(typeof module !== "undefined")module.exports={numeric,available,domain,title,kind,symbol,slider,levelCommand,modeOptions,setpoints,temperatureCommand,activity,activityCommand,vent,ventTitle};

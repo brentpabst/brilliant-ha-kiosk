@@ -134,7 +134,7 @@ Item {
     function run(){
         Ha.connected=true; Ha.statesReady=true; Ha.statesLoaded();
         check(Ha.calls===0 && Ha.watches===0 && !context.context.enabled,"Legacy layout fetched registry");
-        context.env="ROOM_UI=1\\nROOM_AREA=den\\nROOM_EXTRA_ENTITIES=light.hall";
+        context.env="ROOM_UI=1\\nROOM_AREA=den\\nROOM_EXTRA_ENTITIES=light.hall\\nLOAD_ENTITY=light.room";
         check(!context.context.ready,"Premature context");
         step.start();
     }
@@ -144,8 +144,17 @@ Item {
             var c=context.context;
             check(c.ready && c.areaId==="den" && c.temperatureUnit==="°F","Registry projection failed");
             check(c.controls.length===2 && c.controls.some(function(x){return x.entity==="light.room";}) && c.controls.some(function(x){return x.entity==="light.hall";}),"Area precedence and explicit extra");
+            var originalTitle=c.controls.filter(function(x){return x.entity==="light.room";})[0].title;
+            context.localLoad={available:true,wired:true,entity:"light.room",name:"Wired Lamp",dims:true};
             Ha.connected=false; Ha.statesReady=false;
-            check(!context.context.ready && context.context.controls.length===0,"Disconnect stale target");
+            check(!context.context.ready && context.context.controls.length===1 && context.context.controls[0].entity==="light.room","Only the configured verified local load survives");
+            check(context.context.controls[0].title===originalTitle,"Verified local descriptor retained");
+            context.localLoad={available:false,wired:true,entity:"light.room",name:"Wired Lamp"};
+            check(context.context.controls.length===0,"Unconfirmed physical output must not show controls");
+            context.localLoad={available:true,wired:true,entity:"light.hall",name:"Unrelated load"};
+            check(context.context.controls.length===0,"Different physical identity must not show controls");
+            context.localLoad={available:true,wired:true,entity:"light.room",name:"Wired Lamp",dims:true};
+            check(context.context.controls.length===1,"Confirmed local output can recover offline");
             Ha.connected=true; Ha.entityUpdated("light.room");
             check(!context.context.ready,"Reconnect used stale state");
             Ha.denied=true; Ha.statesReady=true; Ha.statesLoaded();
@@ -157,7 +166,7 @@ Item {
         onTriggered:{
             var c=context.context;
             check(c.ready && c.registryStatus==="limited","Registry denial did not settle");
-            check(c.controls.length===1 && c.controls[0].entity==="light.hall","Registry denial widened scope");
+            check(c.controls.length===2 && c.controls.some(function(x){return x.entity==="light.hall";}) && c.controls.some(function(x){return x.entity==="light.room";}),"Registry denial widened scope beyond explicit or locally confirmed output");
             context.env="ROOM_UI=0";
             check(!context.context.enabled && context.context.controls.length===0,"Opt-out did not clear controls");
             passed=true;

@@ -9,6 +9,8 @@ Item {
     visible: false
     property string env: ""
     property var legacyLayout: ({})
+    property var localLoad: ({}) // actual Panel bridge identity/status; never HA cached state
+    property var verifiedLocalDescriptor: null
     readonly property var settings: {
         var parsed=Model.settings(env);
         return parsed.enabled ? Model.settings(env,Ha.readFile("/var/lib/ha-kiosk/mqtt-discovery-topics")) : parsed;
@@ -22,17 +24,26 @@ Item {
     property bool limited: false
     property bool freshStates: false
 
+    function fallback(status) {
+        return Model.withLocalLoad(settings,Model.empty(settings,status),localLoad,verifiedLocalDescriptor);
+    }
+    onLocalLoadChanged: {
+        if (!settings.enabled) return;
+        if (freshStates && Ha.connected && context && context.ready && !fetching) project();
+        else context=fallback(context&&context.registryStatus||"loading");
+    }
     onSettingsChanged: {
         generation++;
         fetching=false;
+        if (verifiedLocalDescriptor && verifiedLocalDescriptor.entity!==settings.load) verifiedLocalDescriptor=null;
         timeout.stop();
         if (!settings.enabled) {
             metadata=({}); known=({});
-            context=Model.empty(settings,"disabled");
+            context=fallback("disabled");
         } else if (freshStates && Ha.connected) {
-            context=Model.empty(settings,"loading");
+            context=fallback("loading");
             request();
-        } else context=Model.empty(settings,Ha.connected?"loading":"disconnected");
+        } else context=fallback(Ha.connected?"loading":"disconnected");
     }
     onLegacyLayoutChanged: if(settings.enabled && context.ready && !fetching) project()
 
@@ -41,6 +52,9 @@ Item {
         known=({});
         Object.keys(Ha.states).forEach(function(id){known[id]=true;});
         var next=Model.build(settings,metadata,Ha.states,legacyLayout,limited?"limited":"ready");
+        var descriptor=next.controls.filter(function(c){return c.entity===settings.load;})[0];
+        if(descriptor) verifiedLocalDescriptor=descriptor;
+        next=Model.withLocalLoad(settings,next,localLoad,verifiedLocalDescriptor);
         if(JSON.stringify(next)!==JSON.stringify(context)) context=next;
     }
 
@@ -50,7 +64,7 @@ Item {
         var ticket=++generation, data={}, failed=false;
         fetching=true; pending=5;
         // Never retain an old area assignment when a new registry fetch is incomplete.
-        context=Model.empty(settings,"loading");
+        context=fallback("loading");
         function finish(key,r) {
             if(ticket!==generation || !fetching) return;
             if (r && r.success && r.result!==undefined && r.result!==null) {
@@ -96,13 +110,13 @@ Item {
                 root.freshStates=false; root.generation++;
                 root.fetching=false; timeout.stop(); refresh.stop(); registryRefresh.stop();
                 root.metadata=({}); root.known=({});
-                root.context=Model.empty(root.settings,root.settings.enabled?"disconnected":"disabled");
+                root.context=root.fallback(root.settings.enabled?"disconnected":"disabled");
             }
         }
         function onRoomRegistryUpdated() {
             if(root.settings.enabled && root.freshStates) {
                 root.generation++; root.fetching=false; timeout.stop();
-                root.context=Model.empty(root.settings,"loading");
+                root.context=root.fallback("loading");
                 registryRefresh.restart();
             }
         }

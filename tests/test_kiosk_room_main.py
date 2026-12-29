@@ -17,6 +17,7 @@ KIOSK_THEME_MODE={theme}
 KIOSK_VOICE=1
 ROOM_UI={mode}
 ROOM_AREA=room
+LOAD_ENTITY=light.fan_light
 ROOM_EXTRA_ENTITIES=light.entry
 ROOM_PRIMARY_CLIMATE=climate.main
 ROOM_LOCAL_CLIMATE=climate.room
@@ -91,6 +92,15 @@ def run():
     assert window.property('current')==0, 'sleep did not reset to Room'
     window.setProperty('displayState','awake');QTest.qWait(350)
     assert window.property('current')==0, 'wake did not return to Room'
+    if variant=='weather':
+        # Feed the same synthetic local bridge confirmation into the actual main.qml
+        # RoomContext binding. Never send a hardware command from this transport fixture.
+        QMetaObject.invokeMethod(window,'fixtureOffline',Qt.DirectConnection,Q_ARG(QVariant,True))
+        QTest.qWait(100)
+        assert window.property('fixtureControlIds')=='light.fan_light', 'offline Room must keep only the confirmed local output: '+str(window.property('fixtureLocalDebug'))
+        QMetaObject.invokeMethod(window,'fixtureOffline',Qt.DirectConnection,Q_ARG(QVariant,False))
+        QTest.qWait(100)
+        assert window.property('fixtureControlIds')=='', 'offline Room must hide unconfirmed output'
     app.exit(0)
 
 def guarded():
@@ -109,6 +119,16 @@ def prepare_fixture(fixture: Path, theme: str, mode: str, variant: str) -> None:
         ENV.format(theme=theme, mode=mode, variant=variant), encoding="utf-8"
     )
     shutil.copy2(fixture / "layout.example.json", fixture / "layout.json")
+    # The physical bridge is unavailable in CI. Stub only its local HTTP transport
+    # so a failed background request cannot overwrite injected bridge confirmation.
+    panel = fixture / "Panel.qml"
+    panel.write_text(
+        panel.read_text(encoding="utf-8").replace(
+            "function _req(method, body, cb) {",
+            "function _req(method, body, cb) { if(cb)cb(); return;",
+        ),
+        encoding="utf-8",
+    )
     # Offscreen Qt reports its virtual display as 800x600. Set only fixture window geometry
     # before Component.onCompleted, so the native Theme.u matches the physical 720x1280 panel.
     # Item grabs exclude Window.color; the fixture paints that exact same canvas behind content.
@@ -120,6 +140,13 @@ def prepare_fixture(fixture: Path, theme: str, mode: str, variant: str) -> None:
     width:720; height:1280
     Rectangle { anchors.fill: parent; z:-100; color:Theme.bg }
     property bool fixtureCaptured: false
+    property string fixtureControlIds: roomContext.context.controls.map(function(c){return c.entity;}).join(",")
+    property string fixtureLocalDebug: JSON.stringify({configured:roomContext.settings.load,local:roomContext.localLoad,enabled:roomContext.settings.enabled,controls:roomContext.context.controls})
+    function fixtureOffline(confirmed) {
+        Ha.connected=false; Ha.statesReady=false;
+        Panel.loadEntity="light.fan_light"; Panel.name="Fan Light"; Panel.dims=true;
+        Panel.wired=confirmed; Panel.available=confirmed;
+    }
     function fixtureCapture(path) {
         fixtureCaptured=false;
         contentItem.grabToImage(function(result){fixtureCaptured=result.saveToFile(path);});

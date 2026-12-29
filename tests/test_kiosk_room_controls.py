@@ -47,6 +47,7 @@ Item {
 import QtQuick 2.15
 Item {
  property bool available:false
+ property bool wired:true
  property string loadEntity:""
  property bool dims:false
  property bool on:false
@@ -118,6 +119,9 @@ Item {
     Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
     Ha.connected=true;Panel.available=true;Panel.loadEntity=fan.entity;Panel.dims=false;Panel.on=true
     Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
+    check(Ha.calls.length===6,"offline local bridge never sends an HA call")
+    Panel.wired=false;Panel.on=true;fan.toggleLoad();check(Panel.on&&!fan.canToggle,"unknown wired output is blocked")
+    check(Ha.calls.length===6,"unconfirmed wired output never sends an HA call")
     Theme.mode="dark";check(Theme.mode==="dark","theme switch")
     passed=!failure;Qt.quit()
  }

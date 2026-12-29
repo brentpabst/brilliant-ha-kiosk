@@ -211,7 +211,7 @@ Column {
                 Column {
                     width:(parent.width-(parent.columns-1)*parent.spacing)/parent.columns;spacing:3*Theme.u
                     readonly property var vent:Model.vent(root.live(modelData.entity),root.live(modelData.positionEntity))
-                    Label {text:modelData.title||"Vent";size:11;color:Theme.textDim;width:parent.width}
+                    Label {text:Model.ventTitle(modelData,index);size:11;color:Theme.textDim;width:parent.width}
                     Label {text:vent.label;size:15;color:vent.available?Theme.green:Theme.amber;width:parent.width}
                     Rectangle {width:parent.width;height:4*Theme.u;radius:height/2;color:Theme.track
                         Rectangle {width:parent.width*(vent.value===null?0:vent.value);height:parent.height;radius:height/2;color:Theme.green}

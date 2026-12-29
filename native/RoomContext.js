@@ -99,6 +99,19 @@ function empty(cfg,status) {
         music:"",musicName:"",musicPlayers:[],mediaPlayers:[],weather:"",weatherSensors:{},stationOnline:"",
         registryStatus:status||"loading"};
 }
+// Preserve a confirmed physically wired local output during HA/registry loss. Only the
+// explicitly configured LOAD_ENTITY can use the local bridge; a cached descriptor supplies
+// a label/icon, never state or a remote service target. Other controls remain unavailable.
+function withLocalLoad(cfg, model, local, known) {
+    if(!cfg.enabled || !local || local.available!==true || local.wired!==true ||
+       !validId(cfg.load,CONTROL_DOMAINS) || local.entity!==cfg.load) return model;
+    if(model.controls.some(function(c){return c.entity===cfg.load;})) return model;
+    var d=domainOf(cfg.load),name=typeof local.name==="string"&&local.name.trim()?local.name.trim():"Local Load";
+    var symbol=d==="fan" || (local.dims===false && /\b(ceiling fan|fan)\b/.test(words(name)) && !/\blight\b/.test(words(name)))?"ceiling-fan":d==="light"?"lightbulb-outline":"power";
+    var entry=known&&known.entity===cfg.load?{entity:cfg.load,title:known.title,domain:d,icon:known.icon}:
+        {entity:cfg.load,title:name,domain:d,icon:symbol};
+    var out=Object.assign({},model);out.controls=model.controls.concat([entry]);return out;
+}
 function selectArea(cfg,areas,devices,byEnt,byDevice) {
     if (cfg.area) {
         var a=findNamed(areas,cfg.area,"area_id");
@@ -321,4 +334,4 @@ function build(cfg,raw,st,legacy,status) {
     result.stationOnline=result.weatherSensors.stationOnline||"";
     return result;
 }
-if(typeof module!=="undefined") module.exports={settings:settings,empty:empty,build:build,registryEntries:registryEntries,metricOf:metricOf};
+if(typeof module!=="undefined") module.exports={settings:settings,empty:empty,build:build,registryEntries:registryEntries,metricOf:metricOf,withLocalLoad:withLocalLoad};

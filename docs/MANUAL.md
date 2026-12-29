@@ -943,7 +943,10 @@ Blueair fan/purifier and humidifier controls appear only for the assigned room.
 A non-admin HA token needs read access to entities and supported read-only registry
 commands. If registry reads fail, the UI exposes only explicitly configured
 accessible controls, not every entity in HA. It does not use stale control
-targets or alert state across reconnects. Security/camera behavior stays separate.
+targets or alert state across reconnects. The panel’s own explicitly configured
+`LOAD_ENTITY` can remain controllable during an HA outage, but only when the
+local wired-load bridge confirms the same physical output; the UI never uses
+cached remote control targets or guessed wiring. Security/camera behavior stays separate.
 
 The Room glance gives priority to local lighting, then the current local Assist
 voice timers, room playback, or weather. On Weather, the pressure sparkline reads

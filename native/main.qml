@@ -22,7 +22,10 @@ Window {
     // Opt-in native area-aware room layout. Keep the legacy Lovelace/local-layout branch
     // unchanged for installations that do not explicitly enable ROOM_UI.
     property string roomEnv: ""
-    RoomContext { id: roomContext; env: win.roomEnv; legacyLayout: win.layout }
+    RoomContext {
+        id: roomContext; env: win.roomEnv; legacyLayout: win.layout
+        localLoad: ({available:Panel.available,wired:Panel.wired,entity:Panel.loadEntity,name:Panel.name,dims:Panel.dims})
+    }
     readonly property bool roomFirst: !!roomContext.context.enabled
     readonly property var roomPages: [
         { type:"room-first", title:"Room", icon:"home-outline" },

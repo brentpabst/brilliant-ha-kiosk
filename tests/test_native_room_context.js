@@ -84,4 +84,15 @@ assert.deepEqual(plain(restricted.mediaPlayers),[]);
 assert.equal(restricted.music,"media_player.tv");
 // An entity assigned to another area is never selected automatically.
 assert.equal(model.build(direct,raw,s,{},"ready").controls.some(c=>c.entity==="light.entry"),false);
+const wireCfg=model.settings("ROOM_UI=1\nLOAD_ENTITY=light.fan_light");
+const unconfirmed={available:false,wired:true,entity:"light.fan_light",name:"Fan Light"};
+const confirmed={available:true,wired:true,entity:"light.fan_light",name:"Fan Light",dims:true};
+let cold=model.empty(wireCfg,"disconnected");
+assert.equal(model.withLocalLoad(wireCfg,cold,unconfirmed,null).controls.length,0);
+assert.equal(model.withLocalLoad(wireCfg,cold,{...confirmed,wired:false},null).controls.length,0);
+assert.equal(model.withLocalLoad(wireCfg,cold,{...confirmed,entity:"light.other"},null).controls.length,0);
+const wire=model.withLocalLoad(wireCfg,cold,confirmed,m.controls[0]);
+assert.deepEqual(plain(wire.controls.map(c=>c.entity)),["light.fan_light"]);
+assert.equal(wire.controls[0].icon,"ceiling-fan-light");assert.equal(wire.ready,false);assert.equal(wire.climate,"");assert.equal(wire.music,"");
+assert.equal(model.withLocalLoad(model.settings("ROOM_UI=0\nLOAD_ENTITY=light.fan_light"),cold,confirmed,m.controls[0]).controls.length,0);
 console.log("Room context: scoped controls, device and area precedence, floor climate, local Flair and Blueair, Sonos peers, coherent weather station, registry denial passed.");

@@ -14,7 +14,7 @@ Tile {
     icon: Model.symbol(entry)
     readonly property string domain: Model.domain(entity)
     readonly property string kind: Model.kind(entry)
-    readonly property bool local: Panel.available && entity !== "" && entity === Panel.loadEntity
+    readonly property bool local: Panel.available && Panel.wired && entity !== "" && entity === Panel.loadEntity
     readonly property bool online: local || (active && Ha.connected && Ha.statesReady && Model.available(st))
     readonly property bool on: local ? Panel.on : online && stateText === "on"
     readonly property var slider: local
