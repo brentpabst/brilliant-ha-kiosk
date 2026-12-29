@@ -5,7 +5,9 @@ import "."
 
 Item {
     id: art
-    clip: true
+    // The screensaver positions the full alpha/motion envelope in its own clipping rail.
+    property bool clipArtwork: true
+    clip: clipArtwork
     property string condition: ""
     property bool night: false
     property string appearance: Theme.mode

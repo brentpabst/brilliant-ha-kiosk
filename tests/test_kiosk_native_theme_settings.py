@@ -52,3 +52,24 @@ def test_valid_automatic_sources(source: str) -> None:
     )
     assert not errors
     assert values["KIOSK_THEME_AUTO_SOURCE"] == source
+
+
+@pytest.mark.parametrize(
+    ("key", "domain"),
+    [
+        ("SCREENSAVER_NWS_ENTITY", "sensor"),
+        ("SCREENSAVER_LIGHTNING_TIME", "sensor"),
+        ("SCREENSAVER_LIGHTNING_DISTANCE", "sensor"),
+        ("SCREENSAVER_STATION_ONLINE", "binary_sensor"),
+        ("SCREENSAVER_LIGHTNING_ACTIVE", "binary_sensor"),
+    ],
+)
+def test_optional_alert_entity_setting_validation(key: str, domain: str) -> None:
+    for value in (f"{domain}.example_42", ""):
+        settings, errors = PARSE_ENV(f'{key}="{value}"\n')
+        assert not errors
+        assert settings[key] == value
+    other_domain = "sensor" if domain == "binary_sensor" else "binary_sensor"
+    for value in (f"{other_domain}.test", "https://example.test", "sensor.Foo", "sensor.x y"):
+        _, errors = PARSE_ENV(f"{key}={value}\n")
+        assert errors

@@ -40,13 +40,18 @@ from .redact import scrub_logs
 
 _VALUE = probatio.Any(str, int, float, bool)
 _VALUES = probatio.Schema({cv.string: _VALUE})
-_THEME_KEYS = frozenset(
+_VALIDATED_SETTINGS_KEYS = frozenset(
     {
         "KIOSK_THEME",
         "KIOSK_THEME_MODE",
         "KIOSK_THEME_AUTO_SOURCE",
         "KIOSK_THEME_DAY_START",
         "KIOSK_THEME_NIGHT_START",
+        "SCREENSAVER_NWS_ENTITY",
+        "SCREENSAVER_LIGHTNING_TIME",
+        "SCREENSAVER_LIGHTNING_DISTANCE",
+        "SCREENSAVER_STATION_ONLINE",
+        "SCREENSAVER_LIGHTNING_ACTIVE",
     }
 )
 
@@ -89,16 +94,18 @@ async def _set_env(call: ServiceCall) -> None:
     if not changes and not delete:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="nothing_to_change")
     with panel_errors():
-        if _THEME_KEYS.intersection((*changes, *delete)):
-            # Validate the effective theme settings using this panel's installed setup tool,
+        if _VALIDATED_SETTINGS_KEYS.intersection((*changes, *delete)):
+            # Validate the effective theme and weather-alert settings using this panel's setup tool,
             # without reading or passing any secret setting to the validator. This also
             # checks related values (the day/night boundaries) when changing just one.
             effective = {
                 key: value
                 for key, value in (await coordinator.panel.get_settings()).items()
-                if key in _THEME_KEYS
+                if key in _VALIDATED_SETTINGS_KEYS
             }
-            effective.update({key: value for key, value in changes.items() if key in _THEME_KEYS})
+            effective.update(
+                {key: value for key, value in changes.items() if key in _VALIDATED_SETTINGS_KEYS}
+            )
             for key in delete:
                 effective.pop(key, None)
             if effective:
