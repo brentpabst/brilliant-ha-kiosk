@@ -13,6 +13,7 @@ Item {
     property string token:""
     property double downSince:0
     property int rev:0
+    property int freshRev:0
     property int seq:0
     property var calls:[]
     property string fixture:readUrl(Qt.resolvedUrl("fixture.env"))

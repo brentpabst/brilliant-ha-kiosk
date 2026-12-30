@@ -18,6 +18,7 @@ Item {
     // Bumped whenever the whole state list is (re)loaded, e.g. after HA restarts: bindings that look
     // entities up by name depend on it, since the in-place updates above notify nothing.
     property int rev: 0
+    property int freshRev: 0          // bindings that gate on entityFresh listen to this
     property var _pending: ({})
     property int _nextId: 1
 
@@ -63,6 +64,16 @@ Item {
     function entityFresh(entityId) {
         return !!_seen[entityId];
     }
+    function _normTs(v) {
+        if (v === undefined || v === null || v === "") return v;
+        if (typeof v === "string") return v;
+        if (typeof v === "number" && isFinite(v)) {
+            var ms = v > 1e12 ? v : v * 1000;
+            return new Date(ms).toISOString();
+        }
+        return v;
+    }
+    function _bumpFresh() { freshRev++; }
     // Entities the screens will ask for: every entity id in a layout (as JSON text).
     function want(text) {
         var more = [];
@@ -168,8 +179,8 @@ Item {
             entity_id: id,
             state: entry.s,
             attributes: entry.a || {},
-            last_changed: entry.lc || entry.last_changed,
-            last_updated: entry.lu || entry.last_updated || entry.lc || entry.last_changed
+            last_changed: _normTs(entry.lc || entry.last_changed),
+            last_updated: _normTs(entry.lu || entry.last_updated || entry.lc || entry.last_changed)
         };
     }
     function _take(event, quiet) {
@@ -188,13 +199,14 @@ Item {
                 entity_id: id,
                 state: plus.s === undefined ? old.state : plus.s,
                 attributes: attributes,
-                last_changed: plus.lc || plus.last_changed || old.last_changed,
-                last_updated: plus.lu || plus.last_updated || plus.lc || old.last_updated
+                last_changed: _normTs(plus.lc || plus.last_changed) || old.last_changed,
+                last_updated: _normTs(plus.lu || plus.last_updated || plus.lc) || old.last_updated
             };
             _seen[id] = true;
             ids.push(id);
         }
         (event.r || []).forEach(function (gone) { delete states[gone]; delete _seen[gone]; ids.push(gone); });
+        if (ids.length) _bumpFresh();
         if (!quiet) ids.forEach(function (changed) { entityUpdated(changed); });
     }
 
@@ -364,6 +376,7 @@ Item {
             // Waiting messages may come together, as a list (sock below).
             send({ type: "supported_features", features: { coalesce_messages: 1 } });
             _seen = {}; _asked = {}; _groups = []; _all = false; _starting = false; loaded = false;
+            _bumpFresh();
             _first();
             send({ type: "subscribe_events", event_type: "lovelace_updated" }, function (r) {
                 if (!r.success) console.log("ha: no live layout updates (token user must be an admin)");
@@ -403,6 +416,8 @@ Item {
                 ha.connected = false;
                 ha._roomRegistryWatching = false;
                 ha.loaded = false;
+                ha._seen = {};
+                ha._bumpFresh();
                 ha._pending = {}; ha._svc = {}; ha._subs = {};
                 nextGroup.stop();
                 if (ha.status !== "auth_failed") ha.status = ha.downSince ? "reconnecting" : "connecting";

@@ -22,7 +22,7 @@ Item {
     readonly property bool playing: !!musicState && musicState.state === "playing"
     readonly property string slot: timers.length ? "timers" : playing ? "music" : "weather"
     // Same scroll-to-top contract as Page.qml (Flickable) for win.tapTab.
-    readonly property real contentY: scroll.contentY
+    property alias contentY: scroll.contentY
     function cancelFlick() { scroll.cancelFlick(); }
     function usable(s) { return !!s && s.state !== "unknown" && s.state !== "unavailable"; }
     function number(value) { return value !== null && value !== undefined && value !== "" && isFinite(Number(value)) ? Number(value) : null; }

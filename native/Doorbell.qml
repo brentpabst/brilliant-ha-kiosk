@@ -173,10 +173,14 @@ Rectangle {
     }
 
     // ---- Sensors that open a camera (CAMERA_POPUP) ----
+    function hasPersonLabel(text) {
+        return String(text).toLowerCase().split(/[^a-z0-9]+/).indexOf("person") >= 0;
+    }
     function sensorKind(id) {
         var s = Ha.get(id);
-        var n = ((s && s.attributes.friendly_name) || id).toLowerCase();
-        if (/\bperson\b/.test(n)) return "person";
+        if (hasPersonLabel(id)) return "person";
+        var n = (s && s.attributes.friendly_name) || "";
+        if (hasPersonLabel(n)) return "person";
         var dc = s && s.attributes.device_class;
         if (dc === "occupancy" || dc === "presence") return "person";
         if (dc === "motion") return "motion";

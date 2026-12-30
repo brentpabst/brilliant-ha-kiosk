@@ -47,7 +47,7 @@ def test_the_tabs_use_it() -> None:
 
 def test_room_tab_pages_expose_the_same_scroll_contract_as_page() -> None:
     room = (ROOT / "native" / "RoomTabPage.qml").read_text(encoding="utf-8")
-    assert "readonly property real contentY: scroll.contentY" in room
+    assert "property alias contentY: scroll.contentY" in room
     assert "function cancelFlick() { scroll.cancelFlick(); }" in room
     steps = """
       var current = 0, moves = [];

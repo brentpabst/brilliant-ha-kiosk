@@ -25,6 +25,8 @@ FUNCTIONS = (
     "_whenStarted",
     "_next",
     "_subscribe",
+    "_normTs",
+    "_bumpFresh",
     "_stateFromFull",
     "_take",
     "_handle",
@@ -32,7 +34,7 @@ FUNCTIONS = (
 HOUSE = r"""
 var WebSocket = { Open: 1 }, sock = { status: 1, sendTextMessage: function (t) { out.push(JSON.parse(t)); } };
 var out = [], told = [], loads = 0, all = 0, state = "RUNNING", refuse = false, due = 0;
-var connected = false, status = "", downSince = 0, token = "t", rev = 0, states = {};
+var connected = false, status = "", downSince = 0, token = "t", rev = 0, freshRev = 0, states = {};
 var _nextId = 1, _pending = {}, _svc = {}, _ring = {};
 var _used = {}, _asked = {}, _seen = {}, _subs = {}, _groups = [], _all = false, _starting = false, loaded = false;
 var nextGroup = { interval: 0, restart: function () { due = nextGroup.interval; }, stop: function () { due = 0; } };
@@ -290,7 +292,7 @@ def test_a_late_dashboard_answer_retries_once_after_all_entities_loaded() -> Non
         function onStatesLoaded() {{
           _allEntitiesLoaded = false; _layoutRetriedAfterAllLoaded = false; fetchLayout();
         }}
-        function onAllLoaded() {{ _allEntitiesLoaded = true; if (layoutAgain) fetchLayout(); }}
+        function onAllLoaded() {{ _allEntitiesLoaded = true; maybeRetryLayout(); }}
         onStatesLoaded();
         onAllLoaded();
         queue.shift()({{ success: true, result: {{}} }});
@@ -321,9 +323,9 @@ def test_a_failed_late_lovelace_answer_retries_once_after_all_entities_loaded() 
         log.push(["retry", layoutAgain, queue.length, _layoutRetriedAfterAllLoaded]);
         queue.shift()({{ success: true, result: {{}} }});
         log.push(["done", layoutAgain]);
-        console.log(JSON.stringify(log));"""
+        process.stdout.write(JSON.stringify(log));"""
     )
-    assert got == ["want", ["retry", True, 1, True], ["done", False]]
+    assert got == [["retry", True, 1, True], ["done", False]]
 
 
 def test_subscribe_entities_expands_lc_and_lu_timestamps() -> None:
@@ -340,6 +342,17 @@ def test_subscribe_entities_expands_lc_and_lu_timestamps() -> None:
         "last_changed": "2026-12-29T11:00:00Z",
         "last_updated": "2026-12-29T12:00:00Z",
     }
+
+
+def test_subscribe_entities_normalizes_epoch_lc_and_lu_to_iso() -> None:
+    got = _panel(
+        """connect();
+        change({ a: { "sensor.outlook": { s: "Clouds", a: { long_outlook: "Tonight." },
+          lc: 1735460400, lu: 1735464000 } } });
+        return [Date.parse(states["sensor.outlook"].last_changed),
+                Date.parse(states["sensor.outlook"].last_updated)];"""
+    )
+    assert got == [1735460400000, 1735464000000]
 
 
 def test_entity_fresh_is_false_for_cached_state_until_home_assistant_sends_again() -> None:
@@ -376,7 +389,8 @@ def test_the_dashboard_is_read_again_when_something_on_it_was_not_there_yet() ->
     main = (NATIVE / "main.qml").read_text(encoding="utf-8")
     assert "_allEntitiesLoaded" in main
     assert "function onAllLoaded() { win.fetchLayout();" not in main
-    assert "if (win.layoutAgain) win.fetchLayout();" in main
+    assert "win.maybeRetryLayout();" in main
+    assert "if (win.layoutAgain) win.fetchLayout();" not in main
     assert "win._layoutRetriedAfterAllLoaded = false" in main
     assert (
         "function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }" not in main

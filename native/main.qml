@@ -164,7 +164,7 @@ Window {
         }
         function onAllLoaded() {
             win._allEntitiesLoaded = true;
-            if (win.layoutAgain) win.fetchLayout();
+            win.maybeRetryLayout();
         }
         function onConnectedChanged() { win.refreshThemeAppearance(); }
         function onEntityUpdated(id) {

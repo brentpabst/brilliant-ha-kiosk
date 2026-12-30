@@ -88,7 +88,7 @@ def _sensor(steps: str, pause: int = 120) -> Any:
         active = true; camera = cam; opened.push([cam, title, sub, wake, kind || "manual"]);
       }}
       function close() {{ {closing[0]} active = false; }}
-      {_functions("Doorbell.qml", "sensorKind", "rememberSensors", "sensorChanged", "niceName")}
+      {_functions("Doorbell.qml", "hasPersonLabel", "sensorKind", "rememberSensors", "sensorChanged", "niceName")}
       {handler[0]}
       var db = {{ enabled_: true, sensors: sensors, sensorChanged: sensorChanged }};
       function quiet(s) {{ states["{SENSOR}"] = {{ state: s, attributes: {{ friendly_name: "Gate person" }} }}; }}
@@ -155,10 +155,14 @@ def test_a_sensor_popup_carries_person_or_detection_kind_not_manual() -> None:
       var Ha = {{ get: function (id) {{ return states[id] || null; }} }};
       states["binary_sensor.gate_motion"] = {{ attributes: {{ device_class: "motion", friendly_name: "Gate motion" }} }};
       states["{SENSOR}"] = {{ attributes: {{ friendly_name: "Gate person", device_class: "motion" }} }};
-      {_functions("Doorbell.qml", "sensorKind")}
-      process.stdout.write(JSON.stringify([sensorKind("binary_sensor.gate_motion"), sensorKind("{SENSOR}")]));
+      states["binary_sensor.yard_person_mask"] = {{ attributes: {{ device_class: "motion", friendly_name: "Yard PIR" }} }};
+      {_functions("Doorbell.qml", "hasPersonLabel", "sensorKind")}
+      process.stdout.write(JSON.stringify([
+        sensorKind("binary_sensor.gate_motion"), sensorKind("{SENSOR}"),
+        sensorKind("binary_sensor.yard_person_mask"), hasPersonLabel("front_gate_person_alert")
+      ]));
     """)
-    assert motion == ["motion", "person"]
+    assert motion == ["motion", "person", "person", True]
     genuine = _node(f"""
       var t = 1e9, opened = [], states = {{}};
       var Ha = {{ get: function (id) {{ return states[id] || null; }} }};
@@ -168,7 +172,7 @@ def test_a_sensor_popup_carries_person_or_detection_kind_not_manual() -> None:
       states["{CAMERA}"] = {{ state: "idle", attributes: {{ friendly_name: "Gate Live view" }} }};
       function open(cam, title, sub, wake, kind) {{ active = true; opened.push(kind); }}
       function close() {{ active = false; }}
-      {_functions("Doorbell.qml", "sensorKind", "rememberSensors", "sensorChanged", "niceName")}
+      {_functions("Doorbell.qml", "hasPersonLabel", "sensorKind", "rememberSensors", "sensorChanged", "niceName")}
       var db = {{ enabled_: true, sensors: sensors, sensorChanged: sensorChanged }};
       function quiet(s, name, dc) {{
         states["binary_sensor.gate_motion"] = {{ state: s, attributes: {{ device_class: dc, friendly_name: name }} }};
@@ -195,15 +199,17 @@ def _taps(state: str, steps: str, attributes: dict[str, Any] | None = None) -> A
       var state_ = {json.dumps(state)}, attrs = {json.dumps(attributes or {})}, entity = "{GATE}";
       var confirm = false, pending = false, note = "", failed = false, callId = -1;
       var unlocking = false, confirmAt = 0, sent = [], next = 10, stayed = 0, connected = true;
-      var timer = {{ restart: function () {{}} }};
+      var timer = {{ restart: function () {{}}, stop: function () {{}} }};
       var confirmTimer = timer, pendingTimer = timer, noteTimer = timer;
       var used = function () {{ stayed++; }};
-      var Ha = {{ callService: function (domain, service, data, id) {{
+      var Ha = {{ freshRev: 0, get connected() {{ return connected; }},
+        entityFresh: function () {{ return connected; }},
+        callService: function (domain, service, data, id) {{
         if (!connected) return -1;
         sent.push([domain, service, id]); return ++next; }} }};
       console.log = function () {{}};
       {getters}
-      {_functions("EntityLockButton.qml", "say", "tap", "refused", "carriedOut", "statusText")}
+      {_functions("EntityLockButton.qml", "clearPendingConfirm", "say", "tap", "refused", "carriedOut", "statusText")}
       function ok() {{ carriedOut(next); }}
       function no() {{ if (callId >= 0 && next === callId) refused(); }}
       {steps}
@@ -244,7 +250,7 @@ def test_a_refusal_is_shown_and_can_be_tried_again() -> None:
     )
     assert len(out["sent"]) == 3
     out = _taps("locked", "connected = false; tap(1e6); tap(1e6 + 900);")
-    assert (out["sent"], out["text"], out["pending"]) == ([], "Couldn't unlock", False)
+    assert (out["sent"], out["text"], out["pending"]) == ([], "Unavailable", False)
 
 
 def test_an_answer_to_something_else_is_not_taken_for_this_one() -> None:

@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Run the existing PyQt5 offscreen native harnesses (room UI, doorbell popup, etc.).
-# On minimal Debian/Ubuntu images, install Qt5 runtime + Pulse before pip PyQt5.
+# Run the existing PyQt5 offscreen native harnesses (same modules as Integration CI).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "python3 is required" >&2
-  exit 1
-fi
 
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
@@ -17,18 +11,17 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/ha-kiosk-qt-runtime}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
-if ! python3 -c "import PyQt5.QtQml" 2>/dev/null; then
-  if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -qq
-    apt-get install -y --no-install-recommends \
-      libpulse-mainloop-glib0 libasound2 libgl1 libegl1 libglib2.0-0 \
-      libxkbcommon0 libxcb-xinerama0 libxcb-cursor0 libxcb1 libx11-6 \
-      libfontconfig1 libdbus-1-3 \
-      libqt5gui5 libqt5qml5 libqt5quick5 libqt5multimedia5 libqt5multimedia5-plugins \
-      qml-module-qtquick2 qml-module-qtquick-controls2 qml-module-qtmultimedia
-  fi
-  python3 -m pip install -q -r requirements_test.txt PyQt5
+if command -v apt-get >/dev/null 2>&1; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y --no-install-recommends \
+    libpulse-mainloop-glib0 libasound2 libegl1 libglib2.0-0 libxkbcommon0 \
+    libfontconfig1 libdbus-1-3 libxcb1 libx11-6 libxcb-cursor0 libxcb-xinerama0 \
+    libqt5gui5 libqt5qml5 libqt5quick5 libqt5multimedia5 libqt5multimedia5-plugins \
+    qml-module-qtquick2 qml-module-qtquick-controls2 qml-module-qtmultimedia
 fi
+
+python3 -m pip install -q -r requirements_test.txt PyQt5
 
 python3 -m pytest -q \
   tests/test_kiosk_room_context.py::test_native_room_registry_reconnect \

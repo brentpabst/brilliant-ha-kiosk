@@ -13,7 +13,7 @@ Rectangle {
     property var st: null
     readonly property var attrs: st ? st.attributes : ({})
     readonly property string state_: st ? st.state : "unavailable"
-    readonly property bool unavailable: state_ === "unavailable" || (entity && !Ha.entityFresh(entity))
+    readonly property bool unavailable: (Ha.freshRev, Ha.connected, state_ === "unavailable" || !Ha.connected || (entity && !Ha.entityFresh(entity)))
     readonly property bool moving: state_ === "locking" || state_ === "unlocking" || state_ === "opening"
     // A lock that does not know its state can still be asked to unlock, with two taps like any other.
     readonly property bool locked: state_ === "locked" || state_ === "unknown"
@@ -27,13 +27,19 @@ Rectangle {
     property double confirmAt: 0
 
     function refresh() { st = entity ? Ha.get(entity) : null; }
+    function clearPendingConfirm() {
+        confirm = false; confirmTimer.stop();
+        if (pending) { pending = false; callId = -1; pendingTimer.stop(); }
+    }
     function say(text, bad) {
         pending = false; callId = -1;
         note = text; failed = bad; noteTimer.restart();
     }
     function tap(now) {
         used();
-        if (pending || unavailable || moving) return;
+        if (pending || moving) return;
+        if (!Ha.connected || !entity || !Ha.entityFresh(entity)) { clearPendingConfirm(); return; }
+        if (unavailable) { clearPendingConfirm(); return; }
         note = ""; failed = false;
         if (locked && needsCode) { say("Needs a code", true); return; }
         if (locked && !confirm) { confirm = true; confirmAt = now; confirmTimer.restart(); return; }
@@ -55,8 +61,17 @@ Rectangle {
     onState_Changed: confirm = false     // it has moved: a first tap made before doesn't count any more
     Connections {
         target: Ha
-        function onEntityUpdated(id) { if (id === lb.entity) lb.refresh(); }
-        function onStatesLoaded() { lb.refresh(); }
+        function onEntityUpdated(id) {
+            if (id === lb.entity) {
+                lb.refresh();
+                if (!Ha.entityFresh(lb.entity)) lb.clearPendingConfirm();
+            }
+        }
+        function onStatesLoaded() { lb.refresh(); if (!lb.entity || !Ha.entityFresh(lb.entity)) lb.clearPendingConfirm(); }
+        function onConnectedChanged() {
+            if (!Ha.connected) lb.clearPendingConfirm();
+            lb.refresh();
+        }
         function onCallFailed(id, message) { if (lb.callId >= 0 && id === lb.callId) lb.refused(); }
         function onCallDone(id) { lb.carriedOut(id); }
     }
