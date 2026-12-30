@@ -92,14 +92,20 @@ import QtQuick 2.15
 Item {
     property bool connected: false
     property bool statesReady: false
+    property bool loaded: false
+    property int freshRev: 0
     property int calls: 0
     property int watches: 0
     property bool denied: false
+    property var _seen: ({})
     property var states: ({"light.room":{state:"on",attributes:{friendly_name:"Den Lamp"}},
                            "light.hall":{state:"on",attributes:{friendly_name:"Hall Entry"}}})
     signal entityUpdated(string id)
     signal statesLoaded()
     signal roomRegistryUpdated()
+    signal allLoaded()
+    function entityFresh(id){return !!_seen[id];}
+    function markAllFresh(){for(var k in states)_seen[k]=true;loaded=true;allLoaded();}
     function get(id){return states[id]||null;}
     function readFile(path){return "";}
     function watchRoomRegistry(){watches++;}
@@ -136,6 +142,8 @@ Item {
         check(Ha.calls===0 && Ha.watches===0 && !context.context.enabled,"Legacy layout fetched registry");
         context.env="ROOM_UI=1\\nROOM_AREA=den\\nROOM_EXTRA_ENTITIES=light.hall\\nLOAD_ENTITY=light.room";
         check(!context.context.ready,"Premature context");
+        Ha.markAllFresh();
+        check(!context.context.ready,"Still waiting for all entities before registry fetch");
         step.start();
     }
     Timer {
@@ -155,9 +163,11 @@ Item {
             check(context.context.controls.length===0,"Different physical identity must not show controls");
             context.localLoad={available:true,wired:true,entity:"light.room",name:"Wired Lamp",dims:true};
             check(context.context.controls.length===1,"Confirmed local output can recover offline");
-            Ha.connected=true; Ha.entityUpdated("light.room");
+            Ha._seen=({}); Ha.connected=true; Ha.entityUpdated("light.room");
             check(!context.context.ready,"Reconnect used stale state");
-            Ha.denied=true; Ha.statesReady=true; Ha.statesLoaded();
+            Ha.markAllFresh();
+            check(!context.context.ready,"Stale cached entity must not enable controls until fresh");
+            Ha.denied=true; Ha.statesReady=true; Ha.statesLoaded(); Ha.markAllFresh();
             step2.start();
         }
     }

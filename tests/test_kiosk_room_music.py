@@ -31,12 +31,16 @@ Item {
     property string baseUrl:""
     property bool connected:true
     property bool statesReady:true
+    property bool loaded:true
+    property int freshRev:0
+    property var _seen:({})
     property var states: ({})
     property var calls:[]
     property int browseCount:0
     signal statesLoaded()
     signal entityUpdated(string id)
-    function get(id){return states[id]||null}
+    function entityFresh(id){return !!_seen[id]}
+    function get(id){_seen[id]=true;return states[id]||null}
     function readUrl(url){var x=new XMLHttpRequest();x.open("GET",url,false);x.send();return x.responseText}
     function callService(domain,service,data,id){calls=calls.concat([{domain:domain,service:service,data:data,id:id}]);return calls.length}
     function send(msg,cb) {
@@ -81,6 +85,7 @@ Item {
         Ha.states={"media_player.room":{state:"playing",attributes:{supported_features:f,media_title:"Evening Music",volume_level:.34,group_members:["media_player.room","media_player.neighbor"],source_list:["Line in","Radio"],source:"Radio",media_duration:222,media_position:84}},
             "media_player.neighbor":{state:"playing",attributes:{supported_features:f,volume_level:.25}},
             "media_player.other":{state:"playing",attributes:{supported_features:f,volume_level:.9}}};
+        for(var k in Ha.states)Ha._seen[k]=true;
         Ha.statesLoaded();
         glance.active=true;
         check(page.snapshot.playing&&glance.snapshot.playing,"playing state loaded");
@@ -100,12 +105,13 @@ Item {
         check(Ha.calls.length===2&&Ha.calls[1].service==="unjoin"&&Ha.calls[1].id==="media_player.neighbor","group targets only joined compatible room");
         Theme.mode="dark";
         check(page.snapshot.title==="Evening Music","light/dark state retains title");
-        Ha.statesReady=false;
+        Ha.loaded=false;
         Ha.connected=false;
         check(!page.snapshot.available&&!glance.snapshot.available,"disconnect clears controls");
         Ha.connected=true;
         check(!page.snapshot.available,"reconnect before state refresh stays unavailable");
-        Ha.statesReady=true;
+        Ha.loaded=true;
+        for(var k in Ha.states)Ha._seen[k]=true;
         Ha.statesLoaded();
         check(page.snapshot.available,"fresh state restores controls");
         glance.active=false;

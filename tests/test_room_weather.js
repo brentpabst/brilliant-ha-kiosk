@@ -43,6 +43,9 @@ const rows=dates.map((t,i)=>({state:["29.72","29.71","unavailable","29.73","29.7
 let pts=w.historyPoints(rows,"sensor.pressure","inHg",start,end);
 assert.equal(pts[2].value,null);assert.equal(pts[5].value,null);
 let segments=w.graph(pts,start,end);assert.equal(segments.length,2);assert.equal(segments[0].length,2);assert.equal(segments[1].length,2);
+const compact=dates.map((t,i)=>({s:["29.72","29.71","unavailable","29.73","29.71","1000"][i],lu:i===4?Math.floor(t/1000):new Date(t).toISOString(),a:{unit_of_measurement:i===5?"hPa":"inHg"}}));
+pts=w.historyPoints(compact,"sensor.pressure","inHg",start,end);
+assert.equal(pts[2].value,null);assert.equal(pts.length,6);assert.equal(pts[5].value,null);
 assert.equal(w.graph([pts[0]],start,end).length,0);
 assert.equal(w.graph([{time:start,value:2},{time:end,value:2}],start,end)[0][0].y,.5);
 let hr=[{datetime:new Date(end).toISOString(),temperature:62,condition:"sunny"},{datetime:new Date(end+7200000).toISOString(),temperature:56,condition:"rainy"}];

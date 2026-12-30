@@ -81,14 +81,18 @@ def run():
             assert window.property('fixtureCaptured'), 'screenshot not saved'
         scroll=find(page,'roomScroll')
         if scroll.property('contentHeight')>scroll.property('height')+20:
-            scroll.setProperty('contentY',scroll.property('contentHeight')-scroll.property('height'))
+            bottom=scroll.property('contentHeight')-scroll.property('height')
+            scroll.setProperty('contentY',bottom)
             QTest.qWait(250)
             assert scroll.property('contentY')>0 and window.property('current')==i, 'scroll displaced navigation'
             if capture:
                 QMetaObject.invokeMethod(window,"fixtureCapture",Qt.DirectConnection,Q_ARG(QVariant,str(capture/('tab-'+str(i)+'-bottom.png'))))
                 QTest.qWait(450)
                 assert window.property('fixtureCaptured'), 'bottom screenshot not saved'
-            scroll.setProperty('contentY',0)
+            assert scroll.property('contentY')>0, 'same-tab tap needs positive scroll before click'
+            QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(72+144*i,1240))
+            QTest.qWait(400)
+            assert scroll.property('contentY')==0, 'tapTab did not scroll room tab to top'
     assert find(window.contentItem(),'nativeNav5') is None, 'room nav has extra destination'
     window.setProperty('displayState','photos');QTest.qWait(350)
     assert window.property('current')==0, 'sleep did not reset to Room'
@@ -146,7 +150,7 @@ def prepare_fixture(fixture: Path, theme: str, mode: str, variant: str) -> None:
     property string fixtureControlLabels: roomContext.context.controls.map(function(c){return c.title;}).join("|")
     property string fixtureLocalDebug: JSON.stringify({configured:roomContext.settings.load,local:roomContext.localLoad,enabled:roomContext.settings.enabled,controls:roomContext.context.controls})
     function fixtureOffline(confirmed) {
-        Ha.connected=false; Ha.statesReady=false;
+        Ha.connected=false; Ha.loaded=false;
         Panel.loadEntity="light.fan_light"; Panel.name="Fan Light"; Panel.dims=true;
         Panel.wired=confirmed; Panel.available=confirmed;
     }

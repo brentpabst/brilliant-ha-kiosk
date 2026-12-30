@@ -6,11 +6,15 @@ Item {
     id: ha
     property bool connected:false
     property bool statesReady:false
+    property bool loaded:false
+    property var _used:({})
+    property var _seen:({})
     property string status:"connecting"
     property string baseUrl:""
     property string token:""
     property double downSince:0
     property int rev:0
+    property int freshRev:0
     property int seq:0
     property var calls:[]
     property string fixture:readUrl(Qt.resolvedUrl("fixture.env"))
@@ -23,6 +27,11 @@ Item {
     signal roomRegistryUpdated()
     signal lovelaceUpdated(string urlPath)
     signal callFailed(int id,string message)
+    signal callDone(int id)
+    signal allLoaded()
+    function entityFresh(id){return !!_seen[id]}
+    function _bumpFresh(){freshRev++}
+    function want(text){}
     function readUrl(url) {var x=new XMLHttpRequest();try{x.open("GET",url,false);x.send();return x.responseText||""}catch(e){return ""}}
     function readFile(path) {
         if(path==="/etc/ha-kiosk/kiosk.env") return fixture;
@@ -31,7 +40,7 @@ Item {
         return "";
     }
     function answered(x){return x.readyState===XMLHttpRequest.DONE}
-    function get(id){return states[id]||null}
+    function get(id){_used[id]=true;return states[id]||null}
     function watchRoomRegistry(){}
     function start(){ Qt.callLater(function(){
         connected=true;status="connected";var now=Date.now();
@@ -65,7 +74,10 @@ Item {
             "sensor.feels_like":{state:rain?"54.2":"37.8",attributes:{unit_of_measurement:"°F"}},
             "sensor.outlook":{state:rain?"Showers taper later this morning.":"Clear and cool through the morning.",attributes:{updated_at:new Date(now-60000).toISOString(),long_outlook:rain?"Rain continues through early morning, then gradually tapers. Cooler and partly cloudy later today.":"Clear and cool through the morning, then gradually warming with partly cloudy skies this afternoon."}},
             "sensor.alerts":{state:timers?"1":"0",attributes:{Alerts:timers?[{Event:"Flood Watch",Status:"Actual",ID:"watch",Severity:"Severe",Certainty:"Possible",Onset:new Date(now-3600000).toISOString(),Ends:new Date(now+43200000).toISOString()}]:[]}}
-        });statesReady=true;rev++;statesLoaded();
+        });
+        for(var id in states){_seen[id]=true;}
+        _bumpFresh();
+        statesReady=true;loaded=true;rev++;statesLoaded();allLoaded();
     });}
     function send(msg,cb){
         var id=++seq;calls=calls.concat([msg]);if(!cb)return id;

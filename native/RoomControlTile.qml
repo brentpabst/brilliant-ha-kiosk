@@ -15,7 +15,16 @@ Tile {
     readonly property string domain: Model.domain(entity)
     readonly property string kind: Model.kind(entry)
     readonly property bool local: Panel.available && Panel.wired && entity !== "" && entity === Panel.loadEntity
-    readonly property bool online: local || (active && Ha.connected && Ha.statesReady && Model.available(st))
+    property bool entityIsFresh: false
+    property bool stateAvailable: false
+    readonly property bool online: local || (active && Ha.connected && entity && entityIsFresh && stateAvailable)
+    function syncFreshFlags() { entityIsFresh = !!entity && Ha.entityFresh(entity); }
+    function refresh() {
+        st = entity ? Ha.get(entity) : null;
+        if (!name && st && st.attributes.friendly_name) name = st.attributes.friendly_name;
+        stateAvailable = Model.available(st);
+        syncFreshFlags();
+    }
     readonly property bool on: local ? Panel.on : online && stateText === "on"
     readonly property var slider: local
        ? (Panel.dims && kind !== "fan" ? {kind:"brightness",value:Panel.level,valid:true}:null)
@@ -33,11 +42,13 @@ Tile {
     radius: compact?Theme.controlRadius:Theme.radius
     function toggleLoad() {
         if(!canToggle||Panel.multi)return;
+        if(!local&&(!Ha.connected||!Ha.entityFresh(entity)))return;
         if(local)Panel.toggle();
         else sent(Ha.callService(domain,domain==="humidifier"?(on?"turn_off":"turn_on"):"toggle",null,entity));
     }
     function setLevel(v) {
         if(!canLevel||Panel.multi)return;
+        if(!local&&(!Ha.connected||!Ha.entityFresh(entity)))return;
         if(local)Panel.setLevel(v);
         else {
             var command=Model.levelCommand(entry,slider,v);
@@ -46,6 +57,10 @@ Tile {
     }
     onTapped: toggleLoad()
     onEntityChanged: refresh()
+    Connections {
+        target: Ha
+        function onConnectedChanged() { tile.refresh(); }
+    }
     Item {
         id: header
         x: compact?8*Theme.u:Theme.pad; y:compact?8*Theme.u:Theme.pad

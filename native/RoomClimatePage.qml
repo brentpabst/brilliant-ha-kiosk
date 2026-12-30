@@ -28,7 +28,7 @@ Column {
     width:parent?parent.width:0; spacing:Theme.gap
     function live(id) {
         var refresh=revision; // entityUpdated and statesLoaded are emitted after in-place cache changes
-        return Ha.connected && Ha.statesReady && id ? Ha.get(id):null;
+        return Ha.connected && id && Ha.entityFresh(id) ? Ha.get(id) : null;
     }
     function formatTemp(value) { return Model.numeric(value)?Number(value).toFixed(1):"—"; }
     function thermostatLabel() {
@@ -36,7 +36,7 @@ Column {
         return (context.floor?context.floor+(label?" · ":""):"")+label;
     }
     function request(service,data) {
-        if(!active||Panel.multi||!Ha.connected||!Ha.statesReady||!Model.available(thermostat)||!primary)return;
+        if(!active||Panel.multi||!Ha.connected||!primary||!Ha.entityFresh(primary)||!Model.available(thermostat))return;
         Ha.callService("climate",service,data,primary);
     }
     function targetDisplay(t) {
@@ -49,13 +49,13 @@ Column {
     function flush() {
         var key=pendingKey, delta=pendingDelta, entity=pendingEntity;
         pendingKey="";pendingDelta=0;pendingEntity="";
-        if(!active||!Ha.connected||!Ha.statesReady||entity!==primary||!delta)return;
+        if(!active||!Ha.connected||entity!==primary||!delta||!Ha.entityFresh(primary))return;
         var data=Model.temperatureCommand(thermostat,key,delta);
         if(data)request("set_temperature",data);
     }
     function cancelSetpoint() { commit.stop();pendingKey="";pendingDelta=0;pendingEntity=""; }
     function bump(key,d) {
-        if(!active||Panel.multi||!Ha.connected||!Ha.statesReady||!Model.available(thermostat)) return;
+        if(!active||Panel.multi||!Ha.connected||!primary||!Ha.entityFresh(primary)||!Model.available(thermostat)) return;
         if(pendingKey && pendingKey!==key) flush();
         var n=pendingDelta+d;
         if(!n) {cancelSetpoint();return;}
@@ -72,7 +72,7 @@ Column {
     }
     function toggleActivity() {
         var command=Model.activityCommand(context.roomActivity,activityState);
-        if(active&&Ha.connected&&Ha.statesReady&&!Panel.multi&&command)Ha.callService(command.domain,command.service,command.data,context.roomActivity);
+        if(active&&Ha.connected&&context.roomActivity&&Ha.entityFresh(context.roomActivity)&&!Panel.multi&&command)Ha.callService(command.domain,command.service,command.data,context.roomActivity);
     }
     onActiveChanged: if(!active)cancelSetpoint()
     onPrimaryChanged: cancelSetpoint()

@@ -116,21 +116,38 @@ Window {
         if (!txt || txt === layoutJson) return false;
         try { var l = JSON.parse(txt); } catch (e) { console.log("native: bad layout from " + from + ": " + e); return false; }
         if (!l.pages || l.pages.length === 0) return false;
+        Ha.want(txt);                    // before what shows them is made
         layoutJson = txt; layout = l;
         if (!roomFirst && current >= l.pages.length + (captureEnabled ? 1 : 0)) current = 0;
         console.log("native: layout from " + from + ", " + l.pages.length + " pages");
         return true;
     }
+    property bool layoutAgain: false     // the dashboard or a name on it was not there yet
+    property bool _allEntitiesLoaded: false
+    property bool _layoutRetriedAfterAllLoaded: false
+    function maybeRetryLayout() {
+        if (layoutAgain && _allEntitiesLoaded && !_layoutRetriedAfterAllLoaded) {
+            _layoutRetriedAfterAllLoaded = true;
+            fetchLayout();
+        }
+    }
     function fetchLayout() {
         if (!layoutDashboard || roomFirst) return;
         Ha.send({ type: "lovelace/config", url_path: layoutDashboard }, function (r) {
-            if (!r.success) { console.log("native: dashboard '" + layoutDashboard + "': " + JSON.stringify(r.error)); return; }
+            layoutAgain = !r.success;
+            if (!r.success) {
+                console.log("native: dashboard '" + layoutDashboard + "': " + JSON.stringify(r.error));
+                maybeRetryLayout();
+                return;
+            }
             var l = LovelaceLayout.convert(r.result, function (e) {
-                var s = Ha.get(e); return (s && s.attributes.friendly_name) || e; });
+                var s = Ha.get(e); if (!s) layoutAgain = true;
+                return (s && s.attributes.friendly_name) || e; });
             if (setLayout(JSON.stringify(l), "HA dashboard '" + layoutDashboard + "'")) {
                 var x = new XMLHttpRequest();   // cache it (needs QML_XHR_ALLOW_FILE_WRITE=1)
                 try { x.open("PUT", "file://" + cachePath); x.send(layoutJson); } catch (e) { console.log("native: cache write failed: " + e); }
             }
+            maybeRetryLayout();
         });
     }
     function refreshThemeAppearance() {
@@ -139,7 +156,16 @@ Window {
     }
     Connections {
         target: Ha
-        function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }
+        function onStatesLoaded() {
+            win._allEntitiesLoaded = false;
+            win._layoutRetriedAfterAllLoaded = false;
+            win.fetchLayout();
+            win.refreshThemeAppearance();
+        }
+        function onAllLoaded() {
+            win._allEntitiesLoaded = true;
+            win.maybeRetryLayout();
+        }
         function onConnectedChanged() { win.refreshThemeAppearance(); }
         function onEntityUpdated(id) {
             if(Theme.custom && Theme.autoSettings && (id==="sun.sun"||id===Theme.autoSettings.sensor)) win.refreshThemeAppearance();
@@ -266,7 +292,7 @@ Window {
         }
     }
 
-    // Failure message for a rejected or unsent command (one at a time, 3 s).
+    // Failure message for a rejected or unsent command (one at a time, 6 s).
     Rectangle {
         id: failToast
         property string msg: ""
@@ -278,8 +304,8 @@ Window {
         color: "#e6181b21"; border.color: Theme.red
         Label { id: failText; anchors.centerIn: parent; width: parent.width - 32 * Theme.u
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; size: 13
-                text: "Couldn't do that: " + failToast.msg }
-        Timer { id: failTimer; interval: 3000; onTriggered: failToast.msg = "" }
+                text: failToast.msg }
+        Timer { id: failTimer; interval: 6000; onTriggered: failToast.msg = "" }
         Connections {
             target: Ha
             function onCallFailed(id, message) { failToast.msg = message; failTimer.restart(); }
@@ -303,6 +329,17 @@ Window {
                       : "Set LAYOUT_DASHBOARD in kiosk.env to a Home Assistant dashboard, or add a layout.json." }
     }
 
+    // A tap on the tab that is already open scrolls its page back to the top.
+    function tapTab(index) {
+        if (index !== current) { current = index; return; }
+        var page = pages.currentItem ? pages.currentItem.item : null;     // null while it is still loading
+        if (!page || page.contentY === undefined) return;                  // not scrollable yet
+        if (!(page.contentY > 0)) return;                                 // already at the top
+        if (page.cancelFlick) page.cancelFlick();
+        toTop.target = page;
+        toTop.restart();
+    }
+    NumberAnimation { id: toTop; property: "contentY"; to: 0; duration: 250; easing.type: Easing.OutCubic }
     // Bottom tab bar
     Rectangle {
         id: tabs
@@ -331,7 +368,7 @@ Window {
                                 width: Math.min(implicitWidth, tabs.width / Math.max(1, win.navPages.length) - 4 * Theme.u)
                                 color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                     }
-                    MouseArea { anchors.fill: parent; onClicked: win.current = index }
+                    MouseArea { anchors.fill: parent; onClicked: win.tapTab(index) }
                 }
             }
         }

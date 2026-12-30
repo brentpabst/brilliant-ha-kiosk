@@ -6,7 +6,7 @@ Item {
     id: model
     visible: false
     height: 0
-    readonly property bool ready: Ha.connected && Ha.statesReady
+    readonly property bool ready: Ha.connected && Ha.loaded
     property var context: ({})
     property bool active: false
     property bool browse: false

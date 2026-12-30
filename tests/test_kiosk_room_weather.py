@@ -30,6 +30,9 @@ import QtQuick 2.15
 Item {
     property bool connected: true
     property bool statesReady: true
+    property bool loaded: true
+    property int freshRev: 0
+    property var _seen: ({})
     property var states: ({
         "weather.test": {state:"rainy",attributes:{temperature:56.8,temperature_unit:"°F",humidity:96,dew_point:55,wind_speed:7.4,wind_bearing:225,wind_speed_unit:"mph"}},
         "sensor.pressure": {state:"29.72",attributes:{unit_of_measurement:"inHg"}},
@@ -42,7 +45,8 @@ Item {
     property int forecastCalls:0
     signal entityUpdated(string id)
     signal statesLoaded()
-    function get(id) {return states[id] || null;}
+    function entityFresh(id) { return !!_seen[id]; }
+    function get(id) { _seen[id]=true; return states[id] || null; }
     function readUrl(url) {var r=new XMLHttpRequest();r.open("GET",url,false);r.send();return r.responseText;}
     function getForecast(id,p,callback) {
         forecastCalls++;
@@ -89,11 +93,12 @@ Item {
         Theme.mode="dark";
         Ha.states["sensor.trend"].state="steady";Ha.entityUpdated("sensor.trend");
         check(weather.snapshot.pressureTrend==="→","live trend changes");
-        Ha.connected=false;Ha.statesReady=false;
+        Ha.connected=false;Ha.loaded=false;
         check(weather.snapshot.temperature.value===null,"disconnect suppresses stale values");
         Ha.connected=true;
         check(weather.snapshot.temperature.value===null,"auth alone does not revive stale values");
-        Ha.statesReady=true;Ha.statesLoaded();
+        for(var k in Ha.states)Ha._seen[k]=true;
+        Ha.loaded=true;Ha.statesLoaded();
         check(weather.snapshot.temperature.value===56.8,"fresh states restored");
         weather.active=false;glance.visible=true;glance.active=true;
         check(glance.snapshot.temperature.value===56.8,"glance live HA data");
@@ -114,17 +119,17 @@ Item {
 import sys
 from PyQt5.QtCore import QUrl,QTimer
 from PyQt5.QtGui import QGuiApplication
-from PyQt5.QtQuick import QQuickView
+from PyQt5.QtQml import QQmlEngine, QQmlComponent
 app=QGuiApplication([])
-v=QQuickView();v.setSource(QUrl.fromLocalFile(sys.argv[1]))
-assert v.rootObject(),[e.toString() for e in v.errors()]
-v.show()
+engine=QQmlEngine()
+component=QQmlComponent(engine,QUrl.fromLocalFile(sys.argv[1]))
+obj=component.create()
+assert obj is not None, [e.toString() for e in component.errors()]
 def conclusion():
-    root=v.rootObject()
-    assert root.property("passed"),root.property("failure")
-    app.quit()
-QTimer.singleShot(500,conclusion)
-app.exec_()
+    assert obj.property("passed"), obj.property("failure")
+    app.exit(0)
+QTimer.singleShot(1500,conclusion)
+sys.exit(app.exec_())
 """
     run = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code, str(fixture / "TestRoomWeather.qml")],

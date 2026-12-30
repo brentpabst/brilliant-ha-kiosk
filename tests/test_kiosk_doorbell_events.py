@@ -136,13 +136,16 @@ import QtQuick 2.15
 Item {{
     property var states: ({{}})
     property string baseUrl: ""
+    property var wantLog: []
     signal entityUpdated(string id)
     signal statesLoaded()
     function get(id) {{ return states[id] || null; }}
+    function want(text) {{ wantLog.push(text); }}
     function answered(x) {{ return x.readyState === XMLHttpRequest.DONE; }}
     function readFile(path) {{ return "DOORBELL_CAMERAS={MAP}\\nCAMERA_LIVE_ON=0"; }}
-    function ring(cam) {{ return {{stream: ""}}; }}
+    function ring(cam) {{ return {{stream: "", still: "", at: 0}}; }}
     function stillEntity(cam) {{ return cam; }}
+    function stillTaken(cam) {{ return 0; }}
     function stillAge(cam, now) {{ return ""; }}
     function stillFailed(cam) {{}}
     function keepWarm(cam) {{}}
@@ -159,6 +162,7 @@ Item {{
         """pragma Singleton
 import QtQuick 2.15
 Item {
+    property bool cameraOpen: false
     property var locks: []
     property var ringAlarm: null
     property var security: null
@@ -192,15 +196,18 @@ Item {
         Ha.states["event.entry_ring"] = {state: new Date(now-20).toISOString(),
             attributes: {event_type: "ring", device_class: "doorbell", friendly_name: "Entry Doorbell"}};
         Ha.statesLoaded();
+        check(Ha.wantLog.length > 0, "Ha.want missing on statesLoaded seed");
         front(now-20); check(!popup.active, "reconnect replay");
         side("vehicle", now-19); check(!popup.active, "unrelated vehicle event");
         side("person", now-18);
-        check(popup.active && popup.camera === "camera.side" && popup.title === "Side"
+        check(popup.active && Panel.cameraOpen && popup.activeKind === "person",
+               "person popup or cameraOpen/activeKind");
+        check(popup.camera === "camera.side" && popup.title === "Side"
                && popup.subtitle.indexOf("Person detected") === 0, "person did not open with right title");
         front(now-17);
-        check(popup.camera === "camera.entry" && popup.title === "Entry", "ring did not take priority");
+        check(Panel.cameraOpen && popup.camera === "camera.entry" && popup.title === "Entry", "ring did not take priority");
         side("person", now-16); check(popup.camera === "camera.entry", "side replaced ring");
-        popup.close(); check(!popup.active && popup.activeKind === "", "manual close failed");
+        popup.close(); check(!popup.active && !Panel.cameraOpen && popup.activeKind === "", "manual close failed");
         side("person", now-16); check(!popup.active, "duplicate after close");
         popup.secs = 1;
         side("person", now-15); check(popup.active, "new side event did not open");
@@ -237,6 +244,99 @@ def done():
     assert obj.property("failure") == "", obj.property("failure")
     app.exit(0)
 QTimer.singleShot(1800, done)
+sys.exit(app.exec_())
+"""
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", runner, str(harness)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_native_qt_sensor_popup_person_before_motion_class(tmp_path: Path) -> None:
+    """CAMERA_POPUP: person in the entity id wins over device_class motion."""
+    pytest.importorskip("PyQt5.QtQml")
+    fixture = tmp_path / "native"
+    shutil.copytree(ROOT / "native", fixture)
+    (fixture / "Ha.qml").write_text(
+        """pragma Singleton
+import QtQuick 2.15
+Item {
+    property var states: ({})
+    property var wantLog: []
+    signal entityUpdated(string id)
+    signal statesLoaded()
+    function get(id) { return states[id] || null; }
+    function want(text) { wantLog.push(text); }
+    function readFile(path) {
+        return "DOORBELL=1\\nCAMERA_POPUP=binary_sensor.yard_person=camera.side\\nCAMERA_LIVE_ON=0";
+    }
+    function ring(cam) { return {stream: "", still: "", at: 0}; }
+    function stillEntity(cam) { return cam; }
+    function stillTaken(cam) { return 0; }
+    function stillAge(cam, now) { return ""; }
+    function stillFailed(cam) {}
+    function keepWarm(cam) {}
+    function setSensor(state) {
+        states["binary_sensor.yard_person"] = {state: state,
+            attributes: {device_class: "motion", friendly_name: "Yard PIR"}};
+        entityUpdated("binary_sensor.yard_person");
+    }
+}
+""",
+        encoding="utf-8",
+    )
+    (fixture / "Panel.qml").write_text(
+        """pragma Singleton
+import QtQuick 2.15
+Item { property bool cameraOpen: false }
+""",
+        encoding="utf-8",
+    )
+    harness = fixture / "TestDoorbellSensor.qml"
+    harness.write_text(
+        """import QtQuick 2.15
+import "."
+Item {
+    width: 720; height: 720
+    property bool passed: false
+    property string failure: ""
+    Doorbell { id: popup; anchors.fill: parent }
+    function check(ok, msg) { if (!ok && !failure) failure = msg; }
+    Component.onCompleted: Qt.callLater(run)
+    function run() {
+        Ha.states["camera.side"] = {state: "idle", attributes: {friendly_name: "Side Live view"}};
+        Ha.states["binary_sensor.yard_person"] = {state: "off",
+            attributes: {device_class: "motion", friendly_name: "Yard PIR"}};
+        Ha.statesLoaded();
+        check(Ha.wantLog.length > 0, "sensor map not registered with Ha.want");
+        Ha.setSensor("on");
+        check(popup.active && popup.activeKind === "person" && Panel.cameraOpen,
+              "motion-class yard_person must open as person");
+        passed = !failure; Qt.quit();
+    }
+}
+""",
+        encoding="utf-8",
+    )
+    runner = """
+import sys
+from PyQt5.QtCore import QUrl, QTimer
+from PyQt5.QtGui import QGuiApplication
+from PyQt5.QtQml import QQmlEngine, QQmlComponent
+app = QGuiApplication([])
+engine = QQmlEngine()
+component = QQmlComponent(engine, QUrl.fromLocalFile(sys.argv[1]))
+obj = component.create()
+assert obj is not None, [e.toString() for e in component.errors()]
+def done():
+    assert obj.property("passed"), obj.property("failure")
+    app.exit(0)
+QTimer.singleShot(1200, done)
 sys.exit(app.exec_())
 """
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
