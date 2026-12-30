@@ -55,7 +55,7 @@ def test_a_stream_that_fails_is_tried_again_while_the_view_is_open(
     assert on_error
     assert retry
     out: Any = _node(f"""
-      var made = 0, live = "", camera = "", active = false, errorString = "Not found";
+      var made = 0, live = "", camera = "", active = false, player = {{ error: 1 }};
       console.log = function () {{}};
       function timer(run) {{ return {{ on: false, start() {{ this.on = true; }}, restart() {{ this.on = true; }},
         stop() {{ this.on = false; }}, fire() {{ if (this.on) {{ this.on = false; run(); }} }} }}; }}

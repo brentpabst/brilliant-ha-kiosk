@@ -143,7 +143,7 @@ def test_doorbell_0_turns_it_off() -> None:
 
 def test_the_sensors_are_among_the_first_entities_and_remembered_at_each_connection() -> None:
     assert "Ha.want(JSON.stringify(Object.keys(s)));" in DOORBELL
-    assert "function onStatesLoaded() { db.rememberSensors(); }" in DOORBELL
+    assert "function onStatesLoaded() { db.seedEvents(); db.rememberSensors(); }" in DOORBELL
 
 
 # ---------- the button ----------

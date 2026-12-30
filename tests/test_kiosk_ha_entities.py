@@ -254,7 +254,7 @@ def _layout(run: str) -> Any:
         class XMLHttpRequest {{ open() {{}} send() {{}} }}
         const cachePath = "";
         var layoutDashboard = "panel", layoutJson = "", layoutAgain = false, layout = {{}};
-        var current = 0, captureEnabled = false;
+        var current = 0, captureEnabled = false, roomFirst = false;
         {_functions("main.qml", "setLayout", "fetchLayout")}
         {run}
         told(JSON.stringify(log));"""
@@ -271,6 +271,7 @@ def test_the_dashboard_is_read_again_when_something_on_it_was_not_there_yet() ->
     assert got == [True, "want media_player.den", True, "want Den", False, "Den"]
     main = (NATIVE / "main.qml").read_text(encoding="utf-8")
     assert "function onAllLoaded() { if (win.layoutAgain) win.fetchLayout(); }" in main
+    assert "function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }" in main
 
 
 def _when_all_loaded(name: str, given: dict[str, Any], load: str) -> Any:
