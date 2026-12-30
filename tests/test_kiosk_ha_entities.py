@@ -311,7 +311,9 @@ def test_the_dashboard_is_read_again_when_something_on_it_was_not_there_yet() ->
     assert "function onAllLoaded() { win.fetchLayout();" not in main
     assert "if (win.layoutAgain) win.fetchLayout();" in main
     assert "win._layoutRetriedAfterAllLoaded = false" in main
-    assert "function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }" not in main
+    assert (
+        "function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }" not in main
+    )
     assert "win.refreshThemeAppearance();" in main
 
 
