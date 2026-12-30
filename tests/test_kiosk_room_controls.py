@@ -32,6 +32,7 @@ Item {
  property bool statesReady:true
  property bool loaded:true
  property int freshRev:0
+ property var _used: ({})
  property var _seen: ({})
  property var states: ({})
  property var calls: []
@@ -40,7 +41,8 @@ Item {
  signal callFailed(int id, string message)
  signal callDone(int id)
  function entityFresh(id) { return !!_seen[id]; }
- function get(id) { _seen[id]=true; return states[id]||null }
+ function _bumpFresh() { freshRev++; }
+ function get(id) { _used[id]=true; return states[id]||null }
  function callService(d,s,data,id) {calls=calls.concat([{domain:d,service:s,data:data,entity:id}]);return calls.length;}
  function readUrl(url){var r=new XMLHttpRequest();r.open("GET",url,false);r.send();return r.responseText;}
 }
@@ -99,6 +101,7 @@ Item {
       "fan.purifier":{state:"on",attributes:{supported_features:1,percentage:50}}
         })
         for(var k in Ha.states)Ha._seen[k]=true;
+        Ha._bumpFresh();
         Ha.statesLoaded()
         check(climate.primary==="climate.main","primary device")
     check(climate.setpoints.length===1,"setpoint feature")
@@ -123,7 +126,7 @@ Item {
     check(Ha.calls.length===6,"offline commands blocked")
     check(!tile.online&&!fan.canToggle&&!climate.thermostat,"offline states")
     Ha._seen=({});Ha.statesReady=false;Ha.connected=true;tile.setLevel(.8);climate.setMode("off");check(Ha.calls.length===6,"cached state blocked on reconnect")
-    for(var k in Ha.states)Ha._seen[k]=true;Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
+    for(var k in Ha.states)Ha._seen[k]=true;Ha._bumpFresh();Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
     Ha.connected=true;Panel.available=true;Panel.loadEntity=fan.entity;Panel.dims=false;Panel.on=true
     Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
     check(Ha.calls.length===6,"offline local bridge never sends an HA call")
