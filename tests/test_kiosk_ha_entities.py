@@ -25,6 +25,7 @@ FUNCTIONS = (
     "_whenStarted",
     "_next",
     "_subscribe",
+    "_stateFromFull",
     "_take",
     "_handle",
 )
@@ -41,6 +42,10 @@ function statesLoaded() { loads++; }
 function allLoaded() { all++; }
 function lovelaceUpdated() {}
 function callFailed() {}
+function callDone() {}
+function entityFresh(id) { return !!_seen[id]; }
+function _described(svc) { return ""; }
+function roomRegistryUpdated() {}
 var house = {}, asked = [];
 ["light.hall", "light.den", "sun.sun", "camera.door", "cover.garage", "event.door_ding", "sensor.door_info",
  "sensor.attic", "sensor.wind", "sensor.7up", "switch.fan", "switch.pump", "number.level", "text.name",
@@ -256,7 +261,7 @@ def _layout(run: str) -> Any:
         var layoutDashboard = "panel", layoutJson = "", layoutAgain = false, layout = {{}};
         var current = 0, captureEnabled = false, roomFirst = false;
         var _allEntitiesLoaded = false, _layoutRetriedAfterAllLoaded = false;
-        {_functions("main.qml", "setLayout", "fetchLayout")}
+        {_functions("main.qml", "setLayout", "fetchLayout", "maybeRetryLayout")}
         {run}
         told(JSON.stringify(log));"""
     )
@@ -281,7 +286,7 @@ def test_a_late_dashboard_answer_retries_once_after_all_entities_loaded() -> Non
         var layoutDashboard = "panel", layoutJson = "", layoutAgain = false, layout = {{}};
         var current = 0, captureEnabled = false, roomFirst = false;
         var _allEntitiesLoaded = false, _layoutRetriedAfterAllLoaded = false;
-        {_functions("main.qml", "setLayout", "fetchLayout")}
+        {_functions("main.qml", "setLayout", "fetchLayout", "maybeRetryLayout")}
         function onStatesLoaded() {{
           _allEntitiesLoaded = false; _layoutRetriedAfterAllLoaded = false; fetchLayout();
         }}
@@ -296,6 +301,68 @@ def test_a_late_dashboard_answer_retries_once_after_all_entities_loaded() -> Non
         told(JSON.stringify(log));"""
     )
     assert got == ["want", ["again", True, 1], "want", ["done", False, "Den"]]
+
+
+def test_a_failed_late_lovelace_answer_retries_once_after_all_entities_loaded() -> None:
+    got = _node(
+        f"""const log = [];
+        let queue = [];
+        console.log = () => {{}};
+        const Ha = {{ get: () => null, want: () => log.push("want"), send: (m, cb) => queue.push(cb) }};
+        const LovelaceLayout = {{ convert: () => ({{ pages: [] }}) }};
+        class XMLHttpRequest {{ open() {{}} send() {{}} }}
+        var layoutDashboard = "panel", layoutJson = "", layoutAgain = false, layout = {{}}, roomFirst = false;
+        var _allEntitiesLoaded = false, _layoutRetriedAfterAllLoaded = false, current = 0, captureEnabled = false;
+        const cachePath = "";
+        {_functions("main.qml", "setLayout", "fetchLayout", "maybeRetryLayout")}
+        fetchLayout();
+        _allEntitiesLoaded = true;
+        queue.shift()({{ success: false, error: {{ message: "forbidden" }} }});
+        log.push(["retry", layoutAgain, queue.length, _layoutRetriedAfterAllLoaded]);
+        queue.shift()({{ success: true, result: {{}} }});
+        log.push(["done", layoutAgain]);
+        console.log(JSON.stringify(log));"""
+    )
+    assert got == ["want", ["retry", True, 1, True], ["done", False]]
+
+
+def test_subscribe_entities_expands_lc_and_lu_timestamps() -> None:
+    got = _panel(
+        """connect();
+        change({ a: { "sensor.outlook": { s: "Clouds", a: { long_outlook: "Tonight." },
+          lc: "2026-12-29T11:00:00Z", lu: "2026-12-29T12:00:00Z" } } });
+        return states["sensor.outlook"];"""
+    )
+    assert got == {
+        "entity_id": "sensor.outlook",
+        "state": "Clouds",
+        "attributes": {"long_outlook": "Tonight."},
+        "last_changed": "2026-12-29T11:00:00Z",
+        "last_updated": "2026-12-29T12:00:00Z",
+    }
+
+
+def test_entity_fresh_is_false_for_cached_state_until_home_assistant_sends_again() -> None:
+    got = _panel(
+        """want('"light.hall"');
+        connect();
+        rest();
+        _handle({ type: "auth_ok", ha_version: "1" });
+        const stale = !!states["light.hall"] && !entityFresh("light.hall");
+        answer();
+        return [stale, entityFresh("light.hall")];"""
+    )
+    assert got == [True, True]
+
+
+def test_a_delta_update_marks_the_entity_fresh_and_normalizes_lu() -> None:
+    got = _panel(
+        """want('"light.hall"');
+        connect();
+        change({ c: { "light.hall": { "+": { s: "off", lu: "2026-12-30T00:00:00Z" } } } });
+        return [entityFresh("light.hall"), get("light.hall").state, get("light.hall").last_updated];"""
+    )
+    assert got == [True, "off", "2026-12-30T00:00:00Z"]
 
 
 def test_the_dashboard_is_read_again_when_something_on_it_was_not_there_yet() -> None:

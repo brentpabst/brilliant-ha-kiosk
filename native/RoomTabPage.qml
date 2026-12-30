@@ -21,6 +21,9 @@ Item {
     property var musicState: null
     readonly property bool playing: !!musicState && musicState.state === "playing"
     readonly property string slot: timers.length ? "timers" : playing ? "music" : "weather"
+    // Same scroll-to-top contract as Page.qml (Flickable) for win.tapTab.
+    readonly property real contentY: scroll.contentY
+    function cancelFlick() { scroll.cancelFlick(); }
     function usable(s) { return !!s && s.state !== "unknown" && s.state !== "unavailable"; }
     function number(value) { return value !== null && value !== undefined && value !== "" && isFinite(Number(value)) ? Number(value) : null; }
     function formatTemp(value, unit) {
@@ -29,7 +32,7 @@ Item {
     }
     function refresh() {
         if (!active || !context.ready || !Ha.connected) { weatherSnapshot=Weather.snapshot({},function(){return null;},false); climateState=null; roomClimateState=null; musicState=null; return; }
-        weatherSnapshot=Weather.snapshot(context,function(id){return Ha.get(id);},Ha.statesReady,now.getTime());
+        weatherSnapshot=Weather.snapshot(context,function(id){return Ha.get(id);},Ha.loaded,now.getTime());
         climateState=context.climate?Ha.get(context.climate):null;
         roomClimateState=context.roomClimate?Ha.get(context.roomClimate):null;
         musicState=context.music?Ha.get(context.music):null;

@@ -59,6 +59,10 @@ Item {
         _used[entityId] = true;
         return states[entityId] || null;
     }
+    // True once Home Assistant has sent this entity on the current connection (not reconnect cache).
+    function entityFresh(entityId) {
+        return !!_seen[entityId];
+    }
     // Entities the screens will ask for: every entity id in a layout (as JSON text).
     function want(text) {
         var more = [];
@@ -158,11 +162,20 @@ Item {
         };
     }
     // One event of subscribe_entities: a = entities in full, c = what changed ("+") or went ("-"),
-    // r = entities that are gone; s = state, a = attributes.
+    // r = entities that are gone; s = state, a = attributes, lc/lu = last_changed/last_updated.
+    function _stateFromFull(id, entry) {
+        return {
+            entity_id: id,
+            state: entry.s,
+            attributes: entry.a || {},
+            last_changed: entry.lc || entry.last_changed,
+            last_updated: entry.lu || entry.last_updated || entry.lc || entry.last_changed
+        };
+    }
     function _take(event, quiet) {
         var id, ids = [];
         for (id in event.a || {}) {
-            states[id] = { entity_id: id, state: event.a[id].s, attributes: event.a[id].a || {} };
+            states[id] = _stateFromFull(id, event.a[id]);
             _seen[id] = true;
             ids.push(id);
         }
@@ -171,7 +184,14 @@ Item {
             if (!old) continue;
             var attributes = Object.assign({}, old.attributes, plus.a);
             (minus.a || []).forEach(function (name) { delete attributes[name]; });
-            states[id] = { entity_id: id, state: plus.s === undefined ? old.state : plus.s, attributes: attributes };
+            states[id] = {
+                entity_id: id,
+                state: plus.s === undefined ? old.state : plus.s,
+                attributes: attributes,
+                last_changed: plus.lc || plus.last_changed || old.last_changed,
+                last_updated: plus.lu || plus.last_updated || plus.lc || old.last_updated
+            };
+            _seen[id] = true;
             ids.push(id);
         }
         (event.r || []).forEach(function (gone) { delete states[gone]; delete _seen[gone]; ids.push(gone); });

@@ -15,7 +15,7 @@ Tile {
     readonly property string domain: Model.domain(entity)
     readonly property string kind: Model.kind(entry)
     readonly property bool local: Panel.available && Panel.wired && entity !== "" && entity === Panel.loadEntity
-    readonly property bool online: local || (active && Ha.connected && Ha.statesReady && Model.available(st))
+    readonly property bool online: local || (active && Ha.connected && Ha.entityFresh(st) && Model.available(st))
     readonly property bool on: local ? Panel.on : online && stateText === "on"
     readonly property var slider: local
        ? (Panel.dims && kind !== "fan" ? {kind:"brightness",value:Panel.level,valid:true}:null)

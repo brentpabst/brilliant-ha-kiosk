@@ -101,9 +101,10 @@ Item {
     Connections {
         target: Ha
         ignoreUnknownSignals: true
-        function onStatesLoaded() {
-            root.freshStates=true;
-            if(root.settings.enabled) root.request();
+        function onStatesLoaded() { }
+        function onAllLoaded() {
+            root.freshStates = true;
+            if (root.settings.enabled && Ha.connected && !root.fetching) root.request();
         }
         function onConnectedChanged() {
             if(!Ha.connected) {
@@ -139,9 +140,9 @@ Item {
     }
     Component.onCompleted: {
         // Handles a lazy-loaded RoomContext after HA has already loaded.
-        if(Ha.connected && Ha.statesReady) {
-            freshStates=true;
-            if(settings.enabled && !fetching) request();
+        if (Ha.connected && Ha.loaded) {
+            freshStates = true;
+            if (settings.enabled && !fetching) request();
         }
     }
 }

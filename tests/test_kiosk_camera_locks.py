@@ -154,11 +154,30 @@ def test_a_sensor_popup_carries_person_or_detection_kind_not_manual() -> None:
       var states = {{}};
       var Ha = {{ get: function (id) {{ return states[id] || null; }} }};
       states["binary_sensor.gate_motion"] = {{ attributes: {{ device_class: "motion", friendly_name: "Gate motion" }} }};
-      states["{SENSOR}"] = {{ attributes: {{ friendly_name: "Gate person" }} }};
+      states["{SENSOR}"] = {{ attributes: {{ friendly_name: "Gate person", device_class: "motion" }} }};
       {_functions("Doorbell.qml", "sensorKind")}
       process.stdout.write(JSON.stringify([sensorKind("binary_sensor.gate_motion"), sensorKind("{SENSOR}")]));
     """)
     assert motion == ["motion", "person"]
+    genuine = _node(f"""
+      var t = 1e9, opened = [], states = {{}};
+      var Ha = {{ get: function (id) {{ return states[id] || null; }} }};
+      var Qt = {{ formatTime: function () {{ return "now"; }} }};
+      var sensors = {{ "binary_sensor.gate_motion": "{CAMERA}" }}, sensorWas = {{}}, closedAt = {{}}, pause = 120;
+      var active = false, camera = "";
+      states["{CAMERA}"] = {{ state: "idle", attributes: {{ friendly_name: "Gate Live view" }} }};
+      function open(cam, title, sub, wake, kind) {{ active = true; opened.push(kind); }}
+      function close() {{ active = false; }}
+      {_functions("Doorbell.qml", "sensorKind", "rememberSensors", "sensorChanged", "niceName")}
+      var db = {{ enabled_: true, sensors: sensors, sensorChanged: sensorChanged }};
+      function quiet(s, name, dc) {{
+        states["binary_sensor.gate_motion"] = {{ state: s, attributes: {{ device_class: dc, friendly_name: name }} }};
+      }}
+      quiet("off", "Gate motion", "motion"); rememberSensors();
+      quiet("on", "Gate motion", "motion"); sensorChanged("binary_sensor.gate_motion", t);
+      process.stdout.write(JSON.stringify(opened));
+    """)
+    assert genuine == ["motion"]
 
 
 # ---------- the button ----------

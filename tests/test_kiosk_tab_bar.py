@@ -43,3 +43,33 @@ def test_a_page_that_does_not_scroll_or_is_not_there_yet_is_left_alone() -> None
 def test_the_tabs_use_it() -> None:
     qml = (ROOT / "native" / "main.qml").read_text(encoding="utf-8")
     assert qml.count("onClicked: win.tapTab(index)") == 1
+
+
+def test_room_tab_pages_expose_the_same_scroll_contract_as_page() -> None:
+    room = (ROOT / "native" / "RoomTabPage.qml").read_text(encoding="utf-8")
+    assert "readonly property real contentY: scroll.contentY" in room
+    assert "function cancelFlick() { scroll.cancelFlick(); }" in room
+    steps = """
+      var current = 0, moves = [];
+      var scroll = { contentY: 240, flicking: true, cancelFlick: function () { this.flicking = false; } };
+      var page = { contentY: scroll.contentY, cancelFlick: function () { scroll.cancelFlick(); } };
+      Object.defineProperty(page, "contentY", { get: function () { return scroll.contentY; },
+        set: function (v) { scroll.contentY = v; } });
+      var items = [page];
+      var pages = { get currentItem() { return { item: items[current] }; } };
+      var toTop = { target: null, restart: function () {
+        moves.push(scroll.contentY);
+        scroll.contentY = 0;
+      } };
+      function tapTab(index) {
+        if (index !== current) { current = index; return; }
+        var p = pages.currentItem ? pages.currentItem.item : null;
+        if (!p || p.contentY === undefined) return;
+        if (!(p.contentY > 0)) return;
+        if (p.cancelFlick) p.cancelFlick();
+        toTop.target = p; toTop.restart();
+      }
+      tapTab(0); tapTab(0);
+      process.stdout.write(JSON.stringify([scroll.flicking, scroll.contentY, moves]));
+    """
+    assert _node(steps) == [False, 0, [240]]

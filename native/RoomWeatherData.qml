@@ -11,7 +11,7 @@ Item {
     property date now: new Date()
     property bool active: false
     property bool includeHistory: false
-    readonly property bool ready: Ha.statesReady
+    readonly property bool ready: Ha.loaded
     property int requestSerial: 0
     property int historySerial: 0
     property var snapshot: Weather.snapshot(context, function(id){return Ha.get(id);}, false)

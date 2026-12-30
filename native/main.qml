@@ -125,11 +125,21 @@ Window {
     property bool layoutAgain: false     // the dashboard or a name on it was not there yet
     property bool _allEntitiesLoaded: false
     property bool _layoutRetriedAfterAllLoaded: false
+    function maybeRetryLayout() {
+        if (layoutAgain && _allEntitiesLoaded && !_layoutRetriedAfterAllLoaded) {
+            _layoutRetriedAfterAllLoaded = true;
+            fetchLayout();
+        }
+    }
     function fetchLayout() {
         if (!layoutDashboard || roomFirst) return;
         Ha.send({ type: "lovelace/config", url_path: layoutDashboard }, function (r) {
             layoutAgain = !r.success;
-            if (!r.success) { console.log("native: dashboard '" + layoutDashboard + "': " + JSON.stringify(r.error)); return; }
+            if (!r.success) {
+                console.log("native: dashboard '" + layoutDashboard + "': " + JSON.stringify(r.error));
+                maybeRetryLayout();
+                return;
+            }
             var l = LovelaceLayout.convert(r.result, function (e) {
                 var s = Ha.get(e); if (!s) layoutAgain = true;
                 return (s && s.attributes.friendly_name) || e; });
@@ -137,11 +147,7 @@ Window {
                 var x = new XMLHttpRequest();   // cache it (needs QML_XHR_ALLOW_FILE_WRITE=1)
                 try { x.open("PUT", "file://" + cachePath); x.send(layoutJson); } catch (e) { console.log("native: cache write failed: " + e); }
             }
-            // A lovelace answer can return after onAllLoaded while layoutAgain was still false.
-            if (layoutAgain && _allEntitiesLoaded && !_layoutRetriedAfterAllLoaded) {
-                _layoutRetriedAfterAllLoaded = true;
-                fetchLayout();
-            }
+            maybeRetryLayout();
         });
     }
     function refreshThemeAppearance() {
@@ -327,8 +333,9 @@ Window {
     function tapTab(index) {
         if (index !== current) { current = index; return; }
         var page = pages.currentItem ? pages.currentItem.item : null;     // null while it is still loading
-        if (!page || !(page.contentY > 0)) return;                        // at the top, or it does not scroll
-        page.cancelFlick();
+        if (!page || page.contentY === undefined) return;                  // not scrollable yet
+        if (!(page.contentY > 0)) return;                                 // already at the top
+        if (page.cancelFlick) page.cancelFlick();
         toTop.target = page;
         toTop.restart();
     }

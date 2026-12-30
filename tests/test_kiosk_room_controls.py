@@ -30,12 +30,16 @@ import QtQuick 2.15
 Item {
  property bool connected:true
  property bool statesReady:true
+ property bool loaded:true
+ property var _seen: ({})
  property var states: ({})
  property var calls: []
  signal entityUpdated(string id)
  signal statesLoaded()
  signal callFailed(int id, string message)
- function get(id) { return states[id]||null }
+ signal callDone(int id)
+ function entityFresh(id) { return !!_seen[id]; }
+ function get(id) { _seen[id]=true; return states[id]||null }
  function callService(d,s,data,id) {calls=calls.concat([{domain:d,service:s,data:data,entity:id}]);return calls.length;}
  function readUrl(url){var r=new XMLHttpRequest();r.open("GET",url,false);r.send();return r.responseText;}
 }
@@ -81,7 +85,8 @@ Item {
  function run() {
     Theme.u=2
     Theme.configure("KIOSK_THEME=harborline\\nKIOSK_THEME_MODE=light",function(u){return Ha.readUrl(u)})
-    Ha.states = ({
+        Ha._seen=({});
+        Ha.states = ({
       "climate.main":{state:"heat",attributes:{friendly_name:"Lennox",supported_features:9,current_temperature:74,current_humidity:40,temperature:74,min_temp:60,max_temp:85,target_temp_step:1,hvac_modes:["off","heat","cool","auto"],fan_modes:["auto","on","circulate"],fan_mode:"auto",hvac_action:"idle"}},
       "climate.room":{state:"heat",attributes:{current_temperature:73.2}},
       "select.room_activity":{state:"Active",attributes:{options:["Active","Inactive"]}},
@@ -91,9 +96,10 @@ Item {
       "light.fan":{state:"on",attributes:{supported_color_modes:["onoff"]}},
       "light.entry":{state:"off",attributes:{supported_color_modes:["onoff"]}},
       "fan.purifier":{state:"on",attributes:{supported_features:1,percentage:50}}
-    })
-    Ha.statesLoaded()
-    check(climate.primary==="climate.main","primary device")
+        })
+        for(var k in Ha.states)Ha._seen[k]=true;
+        Ha.statesLoaded()
+        check(climate.primary==="climate.main","primary device")
     check(climate.setpoints.length===1,"setpoint feature")
     check(climate.formatTemp(climate.ta.current_temperature)==="74.0","one decimal")
     check(compact.selectedControls.length===2 && lighting.selectedControls.length===2,"compact/lighting controls")
@@ -115,8 +121,8 @@ Item {
     Ha.connected=false;tile.setLevel(.75);fan.toggleLoad();climate.setMode("off")
     check(Ha.calls.length===6,"offline commands blocked")
     check(!tile.online&&!fan.canToggle&&!climate.thermostat,"offline states")
-    Ha.statesReady=false;Ha.connected=true;tile.setLevel(.8);climate.setMode("off");check(Ha.calls.length===6,"cached state blocked on reconnect")
-    Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
+    Ha._seen=({});Ha.statesReady=false;Ha.connected=true;tile.setLevel(.8);climate.setMode("off");check(Ha.calls.length===6,"cached state blocked on reconnect")
+    for(var k in Ha.states)Ha._seen[k]=true;Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
     Ha.connected=true;Panel.available=true;Panel.loadEntity=fan.entity;Panel.dims=false;Panel.on=true
     Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
     check(Ha.calls.length===6,"offline local bridge never sends an HA call")

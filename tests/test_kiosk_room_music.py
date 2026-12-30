@@ -31,6 +31,7 @@ Item {
     property string baseUrl:""
     property bool connected:true
     property bool statesReady:true
+    property bool loaded:true
     property var states: ({})
     property var calls:[]
     property int browseCount:0
@@ -100,12 +101,12 @@ Item {
         check(Ha.calls.length===2&&Ha.calls[1].service==="unjoin"&&Ha.calls[1].id==="media_player.neighbor","group targets only joined compatible room");
         Theme.mode="dark";
         check(page.snapshot.title==="Evening Music","light/dark state retains title");
-        Ha.statesReady=false;
+        Ha.loaded=false;
         Ha.connected=false;
         check(!page.snapshot.available&&!glance.snapshot.available,"disconnect clears controls");
         Ha.connected=true;
         check(!page.snapshot.available,"reconnect before state refresh stays unavailable");
-        Ha.statesReady=true;
+        Ha.loaded=true;
         Ha.statesLoaded();
         check(page.snapshot.available,"fresh state restores controls");
         glance.active=false;

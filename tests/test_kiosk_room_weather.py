@@ -30,6 +30,7 @@ import QtQuick 2.15
 Item {
     property bool connected: true
     property bool statesReady: true
+    property bool loaded: true
     property var states: ({
         "weather.test": {state:"rainy",attributes:{temperature:56.8,temperature_unit:"°F",humidity:96,dew_point:55,wind_speed:7.4,wind_bearing:225,wind_speed_unit:"mph"}},
         "sensor.pressure": {state:"29.72",attributes:{unit_of_measurement:"inHg"}},
@@ -89,11 +90,11 @@ Item {
         Theme.mode="dark";
         Ha.states["sensor.trend"].state="steady";Ha.entityUpdated("sensor.trend");
         check(weather.snapshot.pressureTrend==="→","live trend changes");
-        Ha.connected=false;Ha.statesReady=false;
+        Ha.connected=false;Ha.loaded=false;
         check(weather.snapshot.temperature.value===null,"disconnect suppresses stale values");
         Ha.connected=true;
         check(weather.snapshot.temperature.value===null,"auth alone does not revive stale values");
-        Ha.statesReady=true;Ha.statesLoaded();
+        Ha.loaded=true;Ha.statesLoaded();
         check(weather.snapshot.temperature.value===56.8,"fresh states restored");
         weather.active=false;glance.visible=true;glance.active=true;
         check(glance.snapshot.temperature.value===56.8,"glance live HA data");

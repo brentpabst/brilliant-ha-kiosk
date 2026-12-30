@@ -13,7 +13,7 @@ Rectangle {
     property var st: null
     readonly property var attrs: st ? st.attributes : ({})
     readonly property string state_: st ? st.state : "unavailable"
-    readonly property bool unavailable: state_ === "unavailable"
+    readonly property bool unavailable: state_ === "unavailable" || (entity && !Ha.entityFresh(entity))
     readonly property bool moving: state_ === "locking" || state_ === "unlocking" || state_ === "opening"
     // A lock that does not know its state can still be asked to unlock, with two taps like any other.
     readonly property bool locked: state_ === "locked" || state_ === "unknown"

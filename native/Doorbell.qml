@@ -174,11 +174,12 @@ Rectangle {
 
     // ---- Sensors that open a camera (CAMERA_POPUP) ----
     function sensorKind(id) {
-        var s = Ha.get(id); var dc = s && s.attributes.device_class;
-        if (dc === "motion") return "motion";
-        if (dc === "occupancy" || dc === "presence") return "person";
+        var s = Ha.get(id);
         var n = ((s && s.attributes.friendly_name) || id).toLowerCase();
         if (/\bperson\b/.test(n)) return "person";
+        var dc = s && s.attributes.device_class;
+        if (dc === "occupancy" || dc === "presence") return "person";
+        if (dc === "motion") return "motion";
         return "detection";
     }
     function rememberSensors() {
