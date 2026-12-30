@@ -38,6 +38,7 @@ Item {
     signal changed()
     signal goHome()                      // idle: pages scroll back to the top
     signal showCamera(string entity, string title)   // camera tile tapped: full-screen view
+    property bool cameraOpen: false      // that view covers the screen: the tiles load nothing meanwhile
     property var locks: []               // [{name, state}] from Brilliant's Schlage integration
     property var ringAlarm: null
     signal showAlarm()                   // Disarm tapped: code pad (AlarmPad.qml)
@@ -155,6 +156,7 @@ Item {
         climateController = cc ? cc[1] : "";
         var ct = /^\s*CLIMATE_THERMOSTATS\s*=\s*"?([^"\n#]*)/m.exec(env);
         climateThermostats = ct ? ct[1].split(",").map(function (x) { return x.trim(); }).filter(function (x) { return x; }) : [];
+        Ha.want(JSON.stringify(speakers.concat(climateController)));   // used without being on a dashboard
         refresh();
     }
     // Keep in step with changes made elsewhere (HA, the Brilliant app). After a restart the bus can answer
