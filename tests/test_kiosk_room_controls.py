@@ -31,6 +31,7 @@ Item {
  property bool connected:true
  property bool statesReady:true
  property bool loaded:true
+ property int freshRev:0
  property var _seen: ({})
  property var states: ({})
  property var calls: []
@@ -139,18 +140,17 @@ Item {
 import sys
 from PyQt5.QtCore import QUrl, QTimer
 from PyQt5.QtGui import QGuiApplication
-from PyQt5.QtQuick import QQuickView
+from PyQt5.QtQml import QQmlEngine, QQmlComponent
 app=QGuiApplication([])
-view=QQuickView()
-view.setSource(QUrl.fromLocalFile(sys.argv[1]))
-if not view.rootObject():
-    raise SystemExit("QML did not compile: "+str([e.toString() for e in view.errors()]))
-root=view.rootObject()
-view.show()
-view.engine().quit.connect(app.quit)
-QTimer.singleShot(10000,app.quit)
-app.exec_()
-assert bool(root.property("passed")),root.property("failure")
+engine=QQmlEngine()
+component=QQmlComponent(engine,QUrl.fromLocalFile(sys.argv[1]))
+obj=component.create()
+assert obj is not None, [e.toString() for e in component.errors()]
+def done():
+    assert obj.property("passed"), obj.property("failure")
+    app.exit(0)
+QTimer.singleShot(10000,done)
+sys.exit(app.exec_())
 """
     env = dict(
         os.environ,

@@ -8,6 +8,8 @@ export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
 export QML_XHR_ALLOW_FILE_WRITE=1
 export QML_XHR_ALLOW_FILE_READ=1
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/ha-kiosk-qt-runtime}"
+export QT_OPENGL="${QT_OPENGL:-software}"
+export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
@@ -29,4 +31,6 @@ python3 -m pytest -q \
   tests/test_kiosk_room_weather.py::test_native_room_weather \
   tests/test_kiosk_room_music.py::test_room_music_qt \
   tests/test_kiosk_doorbell_events.py::test_native_qt_popup_lifecycle \
+  tests/test_kiosk_doorbell_events.py::test_native_qt_sensor_popup_person_before_motion_class \
+  tests/test_kiosk_screensaver.py::test_native_screensaver_appearance_and_photo_lifecycle \
   tests/test_kiosk_room_main.py

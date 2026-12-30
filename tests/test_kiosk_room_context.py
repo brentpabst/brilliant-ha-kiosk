@@ -93,6 +93,7 @@ Item {
     property bool connected: false
     property bool statesReady: false
     property bool loaded: false
+    property int freshRev: 0
     property int calls: 0
     property int watches: 0
     property bool denied: false
