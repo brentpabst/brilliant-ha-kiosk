@@ -81,19 +81,17 @@ def run():
             assert window.property('fixtureCaptured'), 'screenshot not saved'
         scroll=find(page,'roomScroll')
         if scroll.property('contentHeight')>scroll.property('height')+20:
-            scroll.setProperty('contentY',scroll.property('contentHeight')-scroll.property('height'))
+            bottom=scroll.property('contentHeight')-scroll.property('height')
+            scroll.setProperty('contentY',bottom)
             QTest.qWait(250)
             assert scroll.property('contentY')>0 and window.property('current')==i, 'scroll displaced navigation'
             if capture:
                 QMetaObject.invokeMethod(window,"fixtureCapture",Qt.DirectConnection,Q_ARG(QVariant,str(capture/('tab-'+str(i)+'-bottom.png'))))
                 QTest.qWait(450)
                 assert window.property('fixtureCaptured'), 'bottom screenshot not saved'
-            scroll.setProperty('contentY',0)
+            assert scroll.property('contentY')>0, 'same-tab tap needs positive scroll before click'
             QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(72+144*i,1240))
-            QTest.qWait(200)
-            assert scroll.property('contentY')>0, 'scroll not positioned for tapTab regression'
-            QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,QPoint(72+144*i,1240))
-            QTest.qWait(300)
+            QTest.qWait(400)
             assert scroll.property('contentY')==0, 'tapTab did not scroll room tab to top'
     assert find(window.contentItem(),'nativeNav5') is None, 'room nav has extra destination'
     window.setProperty('displayState','photos');QTest.qWait(350)
