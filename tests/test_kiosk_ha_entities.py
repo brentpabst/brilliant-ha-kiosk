@@ -255,10 +255,47 @@ def _layout(run: str) -> Any:
         const cachePath = "";
         var layoutDashboard = "panel", layoutJson = "", layoutAgain = false, layout = {{}};
         var current = 0, captureEnabled = false, roomFirst = false;
+        var _allEntitiesLoaded = false, _layoutRetriedAfterAllLoaded = false;
         {_functions("main.qml", "setLayout", "fetchLayout")}
         {run}
         told(JSON.stringify(log));"""
     )
+
+
+def test_a_late_dashboard_answer_retries_once_after_all_entities_loaded() -> None:
+    """onAllLoaded can run before the first lovelace callback sets layoutAgain."""
+    main = (NATIVE / "main.qml").read_text(encoding="utf-8")
+    assert "_layoutRetriedAfterAllLoaded" in main
+    got = _node(
+        f"""const log = [], names = {{}}, told = console.log;
+        let answer = null, queue = [];
+        console.log = () => {{}};
+        const Ha = {{
+          get: (id) => names[id] || null,
+          want: () => log.push("want"),
+          send: (m, cb) => queue.push(cb),
+        }};
+        const LovelaceLayout = {{ convert: (config, nameOf) => ({{ pages: [nameOf("media_player.den")] }}) }};
+        class XMLHttpRequest {{ open() {{}} send() {{}} }}
+        const cachePath = "";
+        var layoutDashboard = "panel", layoutJson = "", layoutAgain = false, layout = {{}};
+        var current = 0, captureEnabled = false, roomFirst = false;
+        var _allEntitiesLoaded = false, _layoutRetriedAfterAllLoaded = false;
+        {_functions("main.qml", "setLayout", "fetchLayout")}
+        function onStatesLoaded() {{
+          _allEntitiesLoaded = false; _layoutRetriedAfterAllLoaded = false; fetchLayout();
+        }}
+        function onAllLoaded() {{ _allEntitiesLoaded = true; if (layoutAgain) fetchLayout(); }}
+        onStatesLoaded();
+        onAllLoaded();
+        queue.shift()({{ success: true, result: {{}} }});
+        log.push(["again", layoutAgain, queue.length]);
+        names["media_player.den"] = {{ attributes: {{ friendly_name: "Den" }} }};
+        queue.shift()({{ success: true, result: {{}} }});
+        log.push(["done", layoutAgain, layout.pages[0]]);
+        told(JSON.stringify(log));"""
+    )
+    assert got == ["want", ["again", True, 1], "want", ["done", False, "Den"]]
 
 
 def test_the_dashboard_is_read_again_when_something_on_it_was_not_there_yet() -> None:
@@ -270,8 +307,12 @@ def test_the_dashboard_is_read_again_when_something_on_it_was_not_there_yet() ->
     )
     assert got == [True, "want media_player.den", True, "want Den", False, "Den"]
     main = (NATIVE / "main.qml").read_text(encoding="utf-8")
-    assert "function onAllLoaded() { if (win.layoutAgain) win.fetchLayout(); }" in main
-    assert "function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }" in main
+    assert "_allEntitiesLoaded" in main
+    assert "function onAllLoaded() { win.fetchLayout();" not in main
+    assert "if (win.layoutAgain) win.fetchLayout();" in main
+    assert "win._layoutRetriedAfterAllLoaded = false" in main
+    assert "function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }" not in main
+    assert "win.refreshThemeAppearance();" in main
 
 
 def _when_all_loaded(name: str, given: dict[str, Any], load: str) -> Any:

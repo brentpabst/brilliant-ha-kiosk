@@ -173,6 +173,14 @@ Rectangle {
     }
 
     // ---- Sensors that open a camera (CAMERA_POPUP) ----
+    function sensorKind(id) {
+        var s = Ha.get(id); var dc = s && s.attributes.device_class;
+        if (dc === "motion") return "motion";
+        if (dc === "occupancy" || dc === "presence") return "person";
+        var n = ((s && s.attributes.friendly_name) || id).toLowerCase();
+        if (/\bperson\b/.test(n)) return "person";
+        return "detection";
+    }
     function rememberSensors() {
         for (var id in sensors) sensorWas[id] = (Ha.get(id) || {}).state;
     }
@@ -185,7 +193,7 @@ Rectangle {
         if (was !== "off" || state !== "on" || active) return;
         var ago = now - closedAt[cam];                     // NaN: not open before
         if (ago >= 0 && ago < pause * 1000) return;
-        open(cam, niceName(cam), niceName(id) + " · " + Qt.formatTime(new Date(now), "h:mm AP"), true);
+        open(cam, niceName(cam), niceName(id) + " · " + Qt.formatTime(new Date(now), "h:mm AP"), true, sensorKind(id));
     }
 
     // An H.264 RTSP stream for this camera, or "" (stills).

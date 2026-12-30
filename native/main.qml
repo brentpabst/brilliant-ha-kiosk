@@ -123,6 +123,8 @@ Window {
         return true;
     }
     property bool layoutAgain: false     // the dashboard or a name on it was not there yet
+    property bool _allEntitiesLoaded: false
+    property bool _layoutRetriedAfterAllLoaded: false
     function fetchLayout() {
         if (!layoutDashboard || roomFirst) return;
         Ha.send({ type: "lovelace/config", url_path: layoutDashboard }, function (r) {
@@ -135,6 +137,11 @@ Window {
                 var x = new XMLHttpRequest();   // cache it (needs QML_XHR_ALLOW_FILE_WRITE=1)
                 try { x.open("PUT", "file://" + cachePath); x.send(layoutJson); } catch (e) { console.log("native: cache write failed: " + e); }
             }
+            // A lovelace answer can return after onAllLoaded while layoutAgain was still false.
+            if (layoutAgain && _allEntitiesLoaded && !_layoutRetriedAfterAllLoaded) {
+                _layoutRetriedAfterAllLoaded = true;
+                fetchLayout();
+            }
         });
     }
     function refreshThemeAppearance() {
@@ -143,8 +150,16 @@ Window {
     }
     Connections {
         target: Ha
-        function onStatesLoaded() { win.fetchLayout(); win.refreshThemeAppearance(); }
-        function onAllLoaded() { if (win.layoutAgain) win.fetchLayout(); }
+        function onStatesLoaded() {
+            win._allEntitiesLoaded = false;
+            win._layoutRetriedAfterAllLoaded = false;
+            win.fetchLayout();
+            win.refreshThemeAppearance();
+        }
+        function onAllLoaded() {
+            win._allEntitiesLoaded = true;
+            if (win.layoutAgain) win.fetchLayout();
+        }
         function onConnectedChanged() { win.refreshThemeAppearance(); }
         function onEntityUpdated(id) {
             if(Theme.custom && Theme.autoSettings && (id==="sun.sun"||id===Theme.autoSettings.sensor)) win.refreshThemeAppearance();

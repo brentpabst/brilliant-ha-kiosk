@@ -83,12 +83,12 @@ def _sensor(steps: str, pause: int = 120) -> Any:
       var sensors = {{ "{SENSOR}": "{CAMERA}" }}, sensorWas = {{}}, closedAt = {{}}, pause = {pause};
       var active = false, camera = "";
       states["{CAMERA}"] = {{ state: "idle", attributes: {{ friendly_name: "Gate Live view" }} }};
-      function open(cam, title, sub, wake) {{
+      function open(cam, title, sub, wake, kind) {{
         {closing[0]}
-        active = true; camera = cam; opened.push([cam, title, sub, wake]);
+        active = true; camera = cam; opened.push([cam, title, sub, wake, kind || "manual"]);
       }}
       function close() {{ {closing[0]} active = false; }}
-      {_functions("Doorbell.qml", "rememberSensors", "sensorChanged", "niceName")}
+      {_functions("Doorbell.qml", "sensorKind", "rememberSensors", "sensorChanged", "niceName")}
       {handler[0]}
       var db = {{ enabled_: true, sensors: sensors, sensorChanged: sensorChanged }};
       function quiet(s) {{ states["{SENSOR}"] = {{ state: s, attributes: {{ friendly_name: "Gate person" }} }}; }}
@@ -98,7 +98,7 @@ def _sensor(steps: str, pause: int = 120) -> Any:
     """)
 
 
-ONE = [CAMERA, "Gate", "Gate person · now", True]
+ONE = [CAMERA, "Gate", "Gate person · now", True, "person"]
 
 
 def test_a_sensor_that_turns_on_opens_its_camera_every_time() -> None:
@@ -144,6 +144,21 @@ def test_doorbell_0_turns_it_off() -> None:
 def test_the_sensors_are_among_the_first_entities_and_remembered_at_each_connection() -> None:
     assert "Ha.want(JSON.stringify(Object.keys(s)));" in DOORBELL
     assert "function onStatesLoaded() { db.seedEvents(); db.rememberSensors(); }" in DOORBELL
+
+
+def test_a_sensor_popup_carries_person_or_detection_kind_not_manual() -> None:
+    """CAMERA_POPUP must not leave activeKind at manual (that would show the Brilliant lock)."""
+    assert "sensorKind(id)" in DOORBELL
+    assert _sensor('quiet("off"); rememberSensors(); set("on");') == [ONE]
+    motion = _node(f"""
+      var states = {{}};
+      var Ha = {{ get: function (id) {{ return states[id] || null; }} }};
+      states["binary_sensor.gate_motion"] = {{ attributes: {{ device_class: "motion", friendly_name: "Gate motion" }} }};
+      states["{SENSOR}"] = {{ attributes: {{ friendly_name: "Gate person" }} }};
+      {_functions("Doorbell.qml", "sensorKind")}
+      process.stdout.write(JSON.stringify([sensorKind("binary_sensor.gate_motion"), sensorKind("{SENSOR}")]));
+    """)
+    assert motion == ["motion", "person"]
 
 
 # ---------- the button ----------
