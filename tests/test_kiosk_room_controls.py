@@ -122,13 +122,22 @@ Item {
     check(Ha.calls[4].data.fan_mode==="circulate","available fan mode")
     climate.toggleActivity()
     check(Ha.calls[5].entity==="select.room_activity"&&Ha.calls[5].data.option==="Inactive","local room activity")
+    climate.bump("temperature",1);
+    var tileHeight=tile.height;
+    tile.commandsAllowed=false;fan.commandsAllowed=false;climate.commandsAllowed=false;
+    check(tile.online&&tile.canLevel&&tile.height===tileHeight&&!tile.canToggle,"refresh preserves visible read-only controls");
+    check(climate.pendingDelta===0,"registry refresh cancels a pending setpoint");
+    tile.setLevel(.75);tile.toggleLoad();fan.toggleLoad();climate.bump("temperature",1);climate.flush();climate.setMode("off");climate.setFanMode("on");climate.toggleActivity();
+    check(Ha.calls.length===6,"registry refresh blocked every remote command");
+    tile.commandsAllowed=true;fan.commandsAllowed=true;climate.commandsAllowed=true;
+    check(tile.canToggle&&climate.pendingDelta===0,"registry refresh restored controls without replaying a command");
     Ha.connected=false;tile.setLevel(.75);fan.toggleLoad();climate.setMode("off")
     check(Ha.calls.length===6,"offline commands blocked")
     check(!tile.online&&!fan.canToggle&&!climate.thermostat,"offline states")
     Ha._seen=({});Ha.statesReady=false;Ha.connected=true;tile.setLevel(.8);climate.setMode("off");check(Ha.calls.length===6,"cached state blocked on reconnect")
     for(var k in Ha.states)Ha._seen[k]=true;Ha._bumpFresh();Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
     Ha.connected=true;Panel.available=true;Panel.loadEntity=fan.entity;Panel.dims=false;Panel.on=true
-    Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
+    fan.commandsAllowed=false;Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
     check(Ha.calls.length===6,"offline local bridge never sends an HA call")
     Panel.wired=false;Panel.on=true;fan.toggleLoad();check(Panel.on&&!fan.canToggle,"unknown wired output is blocked")
     check(Ha.calls.length===6,"unconfirmed wired output never sends an HA call")

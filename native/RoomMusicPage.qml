@@ -7,9 +7,10 @@ Column {
     id:root
     property var context: ({})
     property bool active: false
+    property bool commandsAllowed: true
     readonly property var snapshot: musicModel.snapshot
     spacing:Theme.gap
-    RoomMusicModel { id:musicModel;context:root.context;active:root.active;browse:true }
+    RoomMusicModel { id:musicModel;context:root.context;active:root.active;commandsAllowed:root.commandsAllowed;browse:true }
 
     component PanelCard: Rectangle {
         default property alias contents:body.data
@@ -56,7 +57,7 @@ Column {
                     width:(modelData.main?50:38)*Theme.u;height:50*Theme.u
                     Rectangle {anchors.centerIn:parent;width:parent.width;height:width;radius:width/2;color:Theme.blue;visible:!!modelData.main}
                     Icon {anchors.centerIn:parent;name:modelData.icon;size:modelData.main?28:24;color:modelData.main?Theme.onAccent:Theme.text}
-                    MouseArea {objectName:"musicPage_"+modelData.verb;anchors.fill:parent;enabled:root.active&&root.snapshot.available
+                    MouseArea {objectName:"musicPage_"+modelData.verb;anchors.fill:parent;enabled:root.active&&root.commandsAllowed&&root.snapshot.available
                         onClicked:musicModel.send("transport","",modelData.verb)}
                 }
             }
@@ -66,10 +67,10 @@ Column {
             Item {
                 width:23*Theme.u;height:33*Theme.u
                 Icon {anchors.centerIn:parent;name:root.snapshot.muted?"volume-off":"volume-high";size:23;color:root.snapshot.muted?Theme.red:Theme.textDim}
-                MouseArea {anchors.fill:parent;enabled:root.snapshot.canMute&&root.active;onClicked:musicModel.send("mute","","")}
+                MouseArea {anchors.fill:parent;enabled:root.snapshot.canMute&&root.active&&root.commandsAllowed;onClicked:musicModel.send("mute","","")}
             }
             Bar {width:parent.width-31*Theme.u;height:33*Theme.u;value:musicModel.mainVolume();fill:Theme.blue
-                enabled:root.active&&root.snapshot.available;onCommitted:function(v){musicModel.setMainVolume(v)}}
+                enabled:root.active&&root.commandsAllowed&&root.snapshot.available;onCommitted:function(v){musicModel.setMainVolume(v)}}
         }
         Label {width:parent.width;visible:!root.snapshot.available;text:root.snapshot.entity?"The room speaker is offline.":"No room speaker configured.";size:12;color:Theme.textDim;wrapMode:Text.WordWrap}
     }
@@ -88,11 +89,11 @@ Column {
                     Label {anchors{left:roomIcon.right;leftMargin:6*Theme.u;right:roomStatus.left;rightMargin:4*Theme.u;verticalCenter:parent.verticalCenter}
                         text:modelData.name+(modelData.local?" · This Room":"");size:14;textFormat:Text.PlainText}
                     Label {id:roomStatus;anchors{right:parent.right;verticalCenter:parent.verticalCenter}text:modelData.available?"":"Offline";size:11;color:Theme.textDim}
-                    MouseArea {objectName:"roomGroup_"+index;anchors.fill:parent;enabled:root.active&&modelData.canToggle
+                    MouseArea {objectName:"roomGroup_"+index;anchors.fill:parent;enabled:root.active&&root.commandsAllowed&&modelData.canToggle
                         onClicked:musicModel.send("group",modelData.entity,"")}
                 }
                 Bar {width:parent.width;height:24*Theme.u;value:modelData.volume===null?0:modelData.volume;fill:Theme.blue
-                    visible:modelData.volume!==null;enabled:root.active&&modelData.available
+                    visible:modelData.volume!==null;enabled:root.active&&root.commandsAllowed&&modelData.available
                     onCommitted:function(v){musicModel.send("volume",modelData.entity,v)}}
                 Divider {visible:index<root.snapshot.players.length-1}
             }
@@ -111,7 +112,7 @@ Column {
                     border.color:modelData===root.snapshot.source?Theme.blue:"transparent";border.width:1
                     Label {id:sourceLabel;anchors.centerIn:parent;width:Math.min(implicitWidth,parent.width-10*Theme.u);text:modelData;
                         size:13;color:modelData===root.snapshot.source?Theme.blue:Theme.text;textFormat:Text.PlainText}
-                    MouseArea {anchors.fill:parent;enabled:root.active&&root.snapshot.available;onClicked:musicModel.send("source","",modelData)}
+                    MouseArea {anchors.fill:parent;enabled:root.active&&root.commandsAllowed&&root.snapshot.available;onClicked:musicModel.send("source","",modelData)}
                 }
             }
         }
@@ -139,7 +140,7 @@ Column {
                             }
                             Label {anchors{top:favoriteArtBox.bottom;left:parent.left;right:parent.right;margins:4*Theme.u}size:11;
                                 text:modelData.title||"Favorite";textFormat:Text.PlainText;horizontalAlignment:Text.AlignHCenter}
-                            MouseArea {anchors.fill:parent;enabled:root.active&&root.snapshot.available;onClicked:musicModel.send("favorite","",modelData)}
+                            MouseArea {anchors.fill:parent;enabled:root.active&&root.commandsAllowed&&root.snapshot.available;onClicked:musicModel.send("favorite","",modelData)}
                         }
                     }
                 }

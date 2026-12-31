@@ -103,6 +103,15 @@ Item {
         check(group!==null,"group delegate rendered");
         if(group)group.clicked(null);
         check(Ha.calls.length===2&&Ha.calls[1].service==="unjoin"&&Ha.calls[1].id==="media_player.neighbor","group targets only joined compatible room");
+        var height=page.height;
+        page.commandsAllowed=false; glance.commandsAllowed=false;
+        var glanceControl=child(glance,"musicGlance_toggle");
+        check(page.snapshot.available&&glance.snapshot.available&&page.height===height,"registry refresh retained read-only music");
+        check(!control.enabled&&!group.enabled&&glanceControl&&!glanceControl.enabled,"registry refresh disabled music controls");
+        control.clicked(null);group.clicked(null);if(glanceControl)glanceControl.clicked(null);
+        check(Ha.calls.length===2,"stale music commands blocked at dispatch");
+        page.commandsAllowed=true; glance.commandsAllowed=true;
+        check(control.enabled&&group.enabled&&glanceControl.enabled,"music controls re-enabled");
         Theme.mode="dark";
         check(page.snapshot.title==="Evening Music","light/dark state retains title");
         Ha.loaded=false;

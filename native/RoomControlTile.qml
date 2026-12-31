@@ -9,6 +9,7 @@ Tile {
     property var entry: ({})
     property bool compact: false
     property bool active: true
+    property bool commandsAllowed: true
     entity: entry&&entry.entity || ""
     name: entry&&entry.title || ""
     icon: Model.symbol(entry)
@@ -30,7 +31,7 @@ Tile {
        ? (Panel.dims && kind !== "fan" ? {kind:"brightness",value:Panel.level,valid:true}:null)
        : (online ? Model.slider(entry, st):null)
     readonly property bool canLevel: !!slider && slider.valid
-    readonly property bool canToggle: online && (local || ["light","fan","switch","humidifier"].indexOf(domain)>=0 && (stateText==="on"||stateText==="off"))
+    readonly property bool canToggle: online && (local||commandsAllowed) && (local || ["light","fan","switch","humidifier"].indexOf(domain)>=0 && (stateText==="on"||stateText==="off"))
     readonly property color ink: kind==="light"?Theme.amber:kind==="switch"?Theme.blue:Theme.info
     readonly property color tint: kind==="light"?Theme.amberSoft:Theme.blueSoft
     readonly property string status: !online?"Unavailable":(on?"On":"Off")+
@@ -47,7 +48,7 @@ Tile {
         else sent(Ha.callService(domain,domain==="humidifier"?(on?"turn_off":"turn_on"):"toggle",null,entity));
     }
     function setLevel(v) {
-        if(!canLevel||Panel.multi)return;
+        if(!canLevel||Panel.multi||(!local&&!commandsAllowed))return;
         if(!local&&(!Ha.connected||!Ha.entityFresh(entity)))return;
         if(local)Panel.setLevel(v);
         else {
@@ -55,6 +56,7 @@ Tile {
             if(command)sent(Ha.callService(command.domain,command.service,command.data,entity));
         }
     }
+    tapArea.enabled: canToggle
     onTapped: toggleLoad()
     onEntityChanged: refresh()
     Connections {
@@ -100,7 +102,7 @@ Tile {
         anchors{left:parent.left;right:parent.right;bottom:parent.bottom;margins:tile.compact?8*Theme.u:Theme.pad}
         spacing:5*Theme.u
         Label {visible:!tile.compact;text:tile.slider&&tile.slider.kind==="humidity"?"Target Humidity · "+Math.round(tile.slider.min+tile.slider.value*(tile.slider.max-tile.slider.min))+"%":tile.slider&&tile.slider.kind==="speed"?"Fan Speed":"Brightness";size:13;color:Theme.textDim}
-        Bar {objectName:"roomLevelBar";width:parent.width;height:(tile.compact?32:40)*Theme.u;value:tile.slider?tile.slider.value:0;fill:Theme.blue;onCommitted:tile.setLevel(v);onTapped:tile.toggleLoad()}
+        Bar {objectName:"roomLevelBar";enabled:tile.local||tile.commandsAllowed;width:parent.width;height:(tile.compact?32:40)*Theme.u;value:tile.slider?tile.slider.value:0;fill:Theme.blue;onCommitted:tile.setLevel(v);onTapped:tile.toggleLoad()}
         Rectangle {visible:!tile.compact;width:parent.width;height:1;color:Theme.border}
         Row {
             visible:!tile.compact
@@ -112,7 +114,7 @@ Tile {
                     readonly property bool selected:tile.slider&&Math.round(tile.slider.value*100)===modelData
                     color:selected?Theme.blueSoft:Theme.track;border.color:selected?Theme.blue:"transparent";border.width:1
                     Label {anchors.centerIn:parent;text:tile.slider&&tile.slider.kind==="humidity"?Math.round(tile.slider.min+(tile.slider.max-tile.slider.min)*modelData/100)+"%":modelData+"%";size:12;color:parent.selected?Theme.blue:Theme.text}
-                    MouseArea {anchors.fill:parent;enabled:tile.canLevel;onClicked:tile.setLevel(modelData/100)}
+                    MouseArea {anchors.fill:parent;enabled:tile.canLevel&&(tile.local||tile.commandsAllowed);onClicked:tile.setLevel(modelData/100)}
                 }
             }
         }

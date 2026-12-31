@@ -6,6 +6,7 @@ Column {
     id: root
     property var context: ({})
     property bool active:true
+    property bool commandsAllowed:true
     property int revision:0
     property string pendingEntity:""
     property string pendingKey:""
@@ -36,7 +37,7 @@ Column {
         return (context.floor?context.floor+(label?" · ":""):"")+label;
     }
     function request(service,data) {
-        if(!active||Panel.multi||!Ha.connected||!primary||!Ha.entityFresh(primary)||!Model.available(thermostat))return;
+        if(!active||!commandsAllowed||Panel.multi||!Ha.connected||!primary||!Ha.entityFresh(primary)||!Model.available(thermostat))return;
         Ha.callService("climate",service,data,primary);
     }
     function targetDisplay(t) {
@@ -49,13 +50,13 @@ Column {
     function flush() {
         var key=pendingKey, delta=pendingDelta, entity=pendingEntity;
         pendingKey="";pendingDelta=0;pendingEntity="";
-        if(!active||!Ha.connected||entity!==primary||!delta||!Ha.entityFresh(primary))return;
+        if(!active||!commandsAllowed||!Ha.connected||entity!==primary||!delta||!Ha.entityFresh(primary))return;
         var data=Model.temperatureCommand(thermostat,key,delta);
         if(data)request("set_temperature",data);
     }
     function cancelSetpoint() { commit.stop();pendingKey="";pendingDelta=0;pendingEntity=""; }
     function bump(key,d) {
-        if(!active||Panel.multi||!Ha.connected||!primary||!Ha.entityFresh(primary)||!Model.available(thermostat)) return;
+        if(!active||!commandsAllowed||Panel.multi||!Ha.connected||!primary||!Ha.entityFresh(primary)||!Model.available(thermostat)) return;
         if(pendingKey && pendingKey!==key) flush();
         var n=pendingDelta+d;
         if(!n) {cancelSetpoint();return;}
@@ -72,9 +73,10 @@ Column {
     }
     function toggleActivity() {
         var command=Model.activityCommand(context.roomActivity,activityState);
-        if(active&&Ha.connected&&context.roomActivity&&Ha.entityFresh(context.roomActivity)&&!Panel.multi&&command)Ha.callService(command.domain,command.service,command.data,context.roomActivity);
+        if(active&&commandsAllowed&&Ha.connected&&context.roomActivity&&Ha.entityFresh(context.roomActivity)&&!Panel.multi&&command)Ha.callService(command.domain,command.service,command.data,context.roomActivity);
     }
     onActiveChanged: if(!active)cancelSetpoint()
+    onCommandsAllowedChanged: if(!commandsAllowed)cancelSetpoint()
     onPrimaryChanged: cancelSetpoint()
     Timer {id:commit;interval:350;repeat:false;onTriggered:root.flush()}
     Connections {
@@ -144,10 +146,10 @@ Column {
             model:root.setpoints
             Row {
                 width:parent.width;spacing:Theme.gap
-                Pill {width:58*Theme.u;title:"−";ready:root.active&&!!Model.temperatureCommand(root.thermostat,modelData.key,-1);onClicked:root.bump(modelData.key,-1)}
+                Pill {width:58*Theme.u;title:"−";ready:root.active&&root.commandsAllowed&&!!Model.temperatureCommand(root.thermostat,modelData.key,-1);onClicked:root.bump(modelData.key,-1)}
                 Label {width:parent.width-2*(58*Theme.u+Theme.gap);horizontalAlignment:Text.AlignHCenter;size:26;font.family:Theme.displayFont;
                     text:(modelData.label?modelData.label+" ":"")+root.targetDisplay(modelData)+root.unit;anchors.verticalCenter:parent.verticalCenter}
-                Pill {width:58*Theme.u;title:"+";ready:root.active&&!!Model.temperatureCommand(root.thermostat,modelData.key,1);onClicked:root.bump(modelData.key,1)}
+                Pill {width:58*Theme.u;title:"+";ready:root.active&&root.commandsAllowed&&!!Model.temperatureCommand(root.thermostat,modelData.key,1);onClicked:root.bump(modelData.key,1)}
             }
         }
         Header {visible:root.modes.length>0;text:"MODE"}
@@ -160,7 +162,7 @@ Column {
                     title:Model.title(modelData)
                     symbol:({off:"power",heat:"fire",cool:"snowflake",auto:"autorenew",heat_cool:"autorenew",dry:"water-percent",fan_only:"fan"})[modelData]||""
                     selected:root.thermostat&&root.thermostat.state===modelData
-                    ink:modelData==="heat"?Theme.orange:modelData==="cool"?Theme.info:modelData==="auto"?Theme.green:modelData==="heat_cool"?Theme.amber:Theme.blue;ready:root.active&&Model.available(root.thermostat)
+                    ink:modelData==="heat"?Theme.orange:modelData==="cool"?Theme.info:modelData==="auto"?Theme.green:modelData==="heat_cool"?Theme.amber:Theme.blue;ready:root.active&&root.commandsAllowed&&Model.available(root.thermostat)
                     onClicked:root.setMode(modelData)
                 }
             }
@@ -172,7 +174,7 @@ Column {
                 model:root.fanModes
                 Pill {
                     width:(parent.width-(parent.columns-1)*parent.spacing)/parent.columns
-                    title:Model.title(modelData);selected:root.ta.fan_mode===modelData;ready:root.active&&Model.available(root.thermostat)
+                    title:Model.title(modelData);selected:root.ta.fan_mode===modelData;ready:root.active&&root.commandsAllowed&&Model.available(root.thermostat)
                     onClicked:root.setFanMode(modelData)
                 }
             }
@@ -200,7 +202,7 @@ Column {
                 width:42*Theme.u;height:24*Theme.u;radius:height/2;color:Model.activity(root.activityState)==="Active"?Theme.blue:Theme.track
                 anchors{right:parent.right;verticalCenter:parent.verticalCenter}
                 Rectangle {width:18*Theme.u;height:width;radius:width/2;color:Model.activity(root.activityState)==="Active"?Theme.onAccent:Theme.textDim;anchors.verticalCenter:parent.verticalCenter;x:Model.activity(root.activityState)==="Active"?parent.width-width-3*Theme.u:3*Theme.u}
-                MouseArea {anchors.fill:parent;onClicked:root.toggleActivity()}
+                MouseArea {anchors.fill:parent;enabled:root.active&&root.commandsAllowed;onClicked:root.toggleActivity()}
             }
         }
         Divider {visible:root.ventRows.length>0}
@@ -223,6 +225,6 @@ Column {
     }
     Repeater {
         model:root.fans.concat(root.airQuality)
-        RoomControlTile {width:root.width;active:root.active;entry:modelData}
+        RoomControlTile {width:root.width;active:root.active;commandsAllowed:root.commandsAllowed;entry:modelData}
     }
 }

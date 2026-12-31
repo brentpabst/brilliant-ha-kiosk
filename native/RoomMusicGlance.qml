@@ -6,10 +6,11 @@ Column {
     id: root
     property var context: ({})
     property bool active: false
+    property bool commandsAllowed: true
     readonly property var snapshot: musicModel.snapshot
     readonly property bool playing: snapshot.playing
     spacing: 5*Theme.u
-    RoomMusicModel { id:musicModel; context:root.context; active:root.active }
+    RoomMusicModel { id:musicModel; context:root.context; active:root.active;commandsAllowed:root.commandsAllowed }
     Row {
         width:parent.width; spacing:10*Theme.u
         Rectangle {
@@ -28,7 +29,7 @@ Column {
         width:parent.width;spacing:6*Theme.u;visible:root.snapshot.volume!==null
         Icon { name:"volume-high";size:20;color:Theme.textDim;anchors.verticalCenter:parent.verticalCenter}
         Bar { width:parent.width-26*Theme.u;height:26*Theme.u;value:musicModel.mainVolume();fill:Theme.blue
-            enabled:root.active&&root.snapshot.available;onCommitted:function(v){musicModel.setMainVolume(v)} }
+            enabled:root.active&&root.commandsAllowed&&root.snapshot.available;onCommitted:function(v){musicModel.setMainVolume(v)} }
     }
     Row {
         anchors.horizontalCenter:parent.horizontalCenter;spacing:10*Theme.u
@@ -40,7 +41,7 @@ Column {
                 width:36*Theme.u;height:36*Theme.u
                 Rectangle { anchors.fill:parent;radius:width/2;color:Theme.blue;visible:!!modelData.main }
                 Icon { anchors.centerIn:parent;size:24;name:modelData.icon;color:modelData.main?Theme.onAccent:Theme.text }
-                MouseArea { objectName:"musicGlance_"+modelData.verb;anchors.fill:parent;enabled:root.active&&root.snapshot.available
+                MouseArea { objectName:"musicGlance_"+modelData.verb;anchors.fill:parent;enabled:root.active&&root.commandsAllowed&&root.snapshot.available
                     onClicked:musicModel.send("transport","",modelData.verb) }
             }
         }

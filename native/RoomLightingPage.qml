@@ -6,6 +6,7 @@ Column {
     id: root
     property var context: ({})
     property bool active:true
+    property bool commandsAllowed:true
     property bool compact:false
     readonly property var controls: (context.controls||[]).filter(function(c) {
         return compact ? ["light","switch","fan"].indexOf(Model.domain(c.entity))>=0
@@ -27,12 +28,12 @@ Column {
             model:root.compact?root.selectedControls:[]
             RoomControlTile {
                 width:root.selectedControls.length===1?parent.width:(parent.width-Theme.gap)*(index===0?0.64:0.36)
-                compact:true;entry:modelData;active:root.active
+                compact:true;entry:modelData;active:root.active;commandsAllowed:root.commandsAllowed
             }
         }
     }
     Repeater {
         model:root.compact?[]:root.selectedControls
-        RoomControlTile {width:root.width;entry:modelData;active:root.active}
+        RoomControlTile {width:root.width;entry:modelData;active:root.active;commandsAllowed:root.commandsAllowed}
     }
 }

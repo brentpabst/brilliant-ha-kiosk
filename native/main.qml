@@ -221,7 +221,7 @@ Window {
             property int pageIndex: index
         }
         Component { id: roomPage
-            RoomTabPage { objectName:"roomTab"+tab; tab:parent.pageIndex; context:roomContext.context; now:win.roomNow
+            RoomTabPage { objectName:"roomTab"+tab; tab:parent.pageIndex; context:roomContext.context; now:win.roomNow; commandsAllowed:!roomContext.registryRefreshing
                 active:win.roomFirst && win.current===tab && win.displayState!=="asleep" && win.displayState!=="photos"
                 timers:tab===0?win.assistTimers:[]; alerts:roomAlerts.rows; effectMode:RoomWeatherEffects.mode(win.roomEnv)
                 onNavigate:win.current=index

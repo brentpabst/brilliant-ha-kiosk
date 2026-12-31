@@ -9,6 +9,7 @@ Item {
     readonly property bool ready: Ha.connected && Ha.loaded
     property var context: ({})
     property bool active: false
+    property bool commandsAllowed: true
     property bool browse: false
     property var snapshot: Music.snapshot({},function(){return null;},false,Date.now())
     property var favorites: []
@@ -22,7 +23,7 @@ Item {
         var prev=snapshot.entity;
         snapshot=Music.snapshot(context,get,ready,Date.now());
         if (snapshot.entity!==prev) { mix={};invalidate(); }
-        if(active && browse && snapshot.canBrowse && loadedEntity!==snapshot.entity && !loading) loadFavorites();
+        if(active && commandsAllowed && browse && snapshot.canBrowse && loadedEntity!==snapshot.entity && !loading) loadFavorites();
     }
     function invalidate() {
         generation++; favorites=[]; loading=false; browseMessage=""; loadedEntity="";
@@ -30,6 +31,12 @@ Item {
     onContextChanged: update()
     onReadyChanged: { if(!ready) { invalidate(); update(); } }
     onActiveChanged: { if(!active) invalidate(); else update(); }
+    onCommandsAllowedChanged: {
+        if(commandsAllowed) update();
+        // Preserve completed favorites, but ignore in-flight browsing against
+        // a room assignment whose validity is being re-checked.
+        else if(loading) { generation++; loading=false; loadedEntity=""; }
+    }
     Component.onCompleted: update()
     Connections { target: Ha
         function onEntityUpdated(id) { if(id.indexOf("media_player.")===0) model.update(); }
@@ -39,12 +46,12 @@ Item {
     Timer { interval:1000; repeat:true; running:model.active && model.snapshot.playing
         onTriggered:model.update() }
     function send(op,target,value) {
-        if(!active || Panel.multi) return;
+        if(!active || !commandsAllowed || Panel.multi) return;
         var a=Music.action(context,get,ready,op,target,value);
         if(a) Ha.callService("media_player",a.service,a.data,a.entity);
     }
     function setMainVolume(v) {
-        if(!active || Panel.multi) return;
+        if(!active || !commandsAllowed || Panel.multi) return;
         Music.volumePlan(context,get,ready,v,mix).forEach(function(row){
             if(row.share!==undefined) mix[row.entity]=row.share;
             send("volume",row.entity,row.level);
@@ -58,10 +65,10 @@ Item {
     function picture(p) {return Music.imageUrl(Ha.baseUrl,p);}
     function time(s) {return Music.clock(s);}
     function loadFavorites() {
-        if(!active || !browse || !snapshot.canBrowse || !Ha.connected) return;
+        if(!active || !commandsAllowed || !browse || !snapshot.canBrowse || !Ha.connected) return;
         var entity=snapshot.entity, gen=++generation;
         loadedEntity=entity; loading=true; browseMessage="";
-        function stale(){return gen!==model.generation || !model.active || !Ha.connected || model.snapshot.entity!==entity;}
+        function stale(){return gen!==model.generation || !model.active || !model.commandsAllowed || !Ha.connected || model.snapshot.entity!==entity;}
         function complete(rows,message) {
             if(stale()) return;
             favorites=rows;loading=false;browseMessage=rows.length?"":message;
