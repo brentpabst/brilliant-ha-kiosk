@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import runpy
 from pathlib import Path
 
@@ -73,3 +74,35 @@ def test_optional_alert_entity_setting_validation(key: str, domain: str) -> None
     for value in (f"{other_domain}.test", "https://example.test", "sensor.Foo", "sensor.x y"):
         _, errors = PARSE_ENV(f"{key}={value}\n")
         assert errors
+
+
+def test_web_palette_refresh_preserves_panel_tuning(tmp_path: Path) -> None:
+    updater = runpy.run_path(str(ROOT / "scripts" / "update-harborline-profile.py"))
+    source = tmp_path / "theme.yaml"
+    target = tmp_path / "profile.json"
+    original = json.loads(
+        (ROOT / "native" / "themes" / "harborline" / "profile.json").read_text(encoding="utf-8")
+    )
+    target.write_text(json.dumps(original), encoding="utf-8")
+    common = [f'  {key}: "#234567"' for key in updater["GLOBAL"].values()]
+    geometry = [f'  harborline-radius-{role}: "20px"' for role in ("card", "hero", "control")]
+    roles = {**updater["ROLES"], **updater["OPTIONAL_ROLES"]}
+    values = [f'      {key}: "#123456"' for key in sorted(set(roles.values()))]
+    source.write_text(
+        "\n".join([*common, *geometry, "    light:", *values, "    dark:", *values]) + "\n",
+        encoding="utf-8",
+    )
+    updater["update"](source, target)
+    result = json.loads(target.read_text(encoding="utf-8"))
+    for mode in ("light", "dark"):
+        for role in updater["PANEL_TUNED"][mode]:
+            assert result["palette"][mode][role] == original["palette"][mode][role]
+        for role in roles:
+            if role not in updater["PANEL_TUNED"][mode]:
+                assert result["palette"][mode][role] == "#123456"
+    assert result["palette"]["light"]["border"] == original["palette"]["light"]["border"]
+    assert result["palette"]["dark"]["blue"] == original["palette"]["dark"]["blue"]
+    assert result["palette"]["dark"]["heroText"] == original["palette"]["dark"]["heroText"]
+    assert result["palette"]["dark"]["hero"] == "#234567"
+    assert result["geometry"]["cardRadius"] == 20
+    assert result["weatherArt"] == original["weatherArt"]
