@@ -29,7 +29,8 @@ from .conftest import HEALTH, STABLE, entity_id, make_entry, make_panel, setup_e
 TAG = "v1.7.7-harborline.1"
 V178_TAG = "v1.7.8-harborline.1"
 PREVIOUS_TAG = "v1.7.8-harborline.2"
-LATEST_TAG = "v1.7.8-harborline.3"
+ROOM_FIRST_TAG = "v1.7.8-harborline.3"
+LATEST_TAG = "v1.7.8-harborline.4"
 BUNDLE = b"reviewed test bundle"
 PIN = PinnedRelease(hashlib.sha256(BUNDLE).hexdigest(), len(BUNDLE))
 
@@ -39,7 +40,7 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
         assert harborline_version(tag) is not None
         assert re.fullmatch(r"[0-9a-f]{64}", pin.sha256)
         assert 0 < pin.size < 50 * 1024 * 1024
-    assert set(HARBORLINE_RELEASES) == {TAG, V178_TAG, PREVIOUS_TAG, LATEST_TAG}
+    assert set(HARBORLINE_RELEASES) == {TAG, V178_TAG, PREVIOUS_TAG, ROOM_FIRST_TAG, LATEST_TAG}
     assert HARBORLINE_RELEASES[TAG] == PinnedRelease(
         "cf9bf3bec5faf92483307f8bf4989d270c5271ddd3166b07834b1269b6336cdc", 1880113
     )
@@ -49,8 +50,11 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
     assert HARBORLINE_RELEASES[PREVIOUS_TAG] == PinnedRelease(
         "afde2ef58fadf19552b01273ca9c1a659d32a5229e79cbf0449a4cd0d2eb6c07", 1899519
     )
-    assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
+    assert HARBORLINE_RELEASES[ROOM_FIRST_TAG] == PinnedRelease(
         "1a6cae85bc4cdd26105fd33786745de2e73de04a4d424583750628e32dd09e15", 1938279
+    )
+    assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
+        "42aca506a22affb333d331738071d1a6937c92bfd177f716990c37ac4f9ee893", 1953731
     )
     for release in catalog():
         assert pinned_harborline(release) == HARBORLINE_RELEASES[release.tag]
@@ -68,6 +72,8 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
         (TAG, "v1.7.8", False),
         (LATEST_TAG, TAG, True),
         (LATEST_TAG, PREVIOUS_TAG, True),
+        (LATEST_TAG, ROOM_FIRST_TAG, True),
+        (ROOM_FIRST_TAG, LATEST_TAG, False),
         (PREVIOUS_TAG, LATEST_TAG, False),
         (LATEST_TAG, "v1.7.8", True),
         (LATEST_TAG, "v1.7.9", False),

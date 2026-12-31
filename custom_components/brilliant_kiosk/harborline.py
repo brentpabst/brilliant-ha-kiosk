@@ -44,6 +44,12 @@ HARBORLINE_RELEASES: Mapping[str, PinnedRelease] = {
         sha256="1a6cae85bc4cdd26105fd33786745de2e73de04a4d424583750628e32dd09e15",
         size=1938279,
     ),
+    # Exact merged room refresh, layout, intercom and relay fixes.
+    # f29706c28cdda5dd43c7a01cd1ba2ddda4cfeb06.
+    "v1.7.8-harborline.4": PinnedRelease(
+        sha256="42aca506a22affb333d331738071d1a6937c92bfd177f716990c37ac4f9ee893",
+        size=1953731,
+    ),
 }
 
 
