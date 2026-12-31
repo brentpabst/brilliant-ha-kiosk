@@ -62,6 +62,18 @@ assert.equal(m.areaId,"den"); assert.equal(m.floorId,"upper");
 assert.deepEqual(plain(m.controls.map(x=>x.entity)),["light.fan_light","light.ceiling_fan","light.entry"]);
 assert.equal(m.controls[0].icon,"ceiling-fan-light"); assert.equal(m.controls[1].icon,"ceiling-fan");
 assert.equal(m.controls[0].title,"Fan Light"); assert.equal(m.controls[1].title,"Fan");
+// A generic numeric suffix is not a useful default name; keep real custom labels.
+const savedName=s["light.fan_light"].attributes.friendly_name;
+s["light.fan_light"].attributes.friendly_name="Den Panel (MQTT) 1";
+const renamedRow=e.find(x=>x.ei==="light.fan_light");
+renamedRow.original_name="Fan Light";
+assert.equal(model.build(cfg,raw,s,{},"ready").controls.find(c=>c.entity==="light.fan_light").title,"Fan Light");
+delete renamedRow.original_name;
+assert.equal(model.build(cfg,raw,s,{},"ready").controls.find(c=>c.entity==="light.fan_light").title,"Fan Light");
+renamedRow.en="1";
+assert.equal(model.build(cfg,raw,s,{},"ready").controls.find(c=>c.entity==="light.fan_light").title,"1");
+delete renamedRow.en;
+s["light.fan_light"].attributes.friendly_name=savedName;
 const explicitSwitch=model.settings("ROOM_UI=1\nROOM_AREA=den\nROOM_EXTRA_ENTITIES=switch.task_lamp");
 const switchIds=plain(model.build(explicitSwitch,raw,s,{},"ready").controls.map(c=>c.entity));
 assert.deepEqual(switchIds,["light.fan_light","light.ceiling_fan","switch.task_lamp"]);

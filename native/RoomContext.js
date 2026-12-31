@@ -114,8 +114,8 @@ function withLocalLoad(cfg, model, local, known) {
     if(model.controls.some(function(c){return c.entity===cfg.load;})) return model;
     var d=domainOf(cfg.load),name=typeof local.name==="string"&&local.name.trim()?local.name.trim():"Local Load";
     var symbol=d==="fan" || (local.dims===false && /\b(ceiling fan|fan)\b/.test(words(name)) && !/\blight\b/.test(words(name)))?"ceiling-fan":d==="light"?"lightbulb-outline":"power";
-    var entry=known&&known.entity===cfg.load?{entity:cfg.load,title:known.title,domain:d,icon:known.icon}:
-        {entity:cfg.load,title:name,domain:d,icon:symbol};
+    var entry=known&&known.entity===cfg.load?{entity:cfg.load,title:known.title,domain:d,icon:known.icon,dimmable:known.dimmable,speedCapable:known.speedCapable}:
+        {entity:cfg.load,title:name,domain:d,icon:symbol,dimmable:d==="light"&&local.dims===true};
     var out=Object.assign({},model);out.controls=model.controls.concat([entry]);return out;
 }
 function selectArea(cfg,areas,devices,byEnt,byDevice) {
@@ -223,23 +223,34 @@ function build(cfg,raw,st,legacy,status) {
     function local(e) {return !!areaId && belongs(e)===areaId;}
     var roomTelemetry=entries.filter(function(e){return !e.hidden && local(e) && usable(st,e.entity);});
     var room=roomTelemetry.filter(normalEntry);
-    function displayTitle(id,e) {
+    function displayTitle(id,e,meaningfulDefault) {
         // Registry name is the user's explicit override (compact `en` or full `name`).
         // Do not shorten it, even if the user deliberately includes a room/device prefix.
         if(e && typeof e.customName==="string" && e.customName.trim()) return e.customName;
-        var name=String(attrs(st,id).friendly_name || e && e.name || titleCase(id.split(".")[1]));
         var roomPrefix=result.area ? result.area+" " : "";
         var panelPrefix=roomPrefix+"Panel (MQTT) ";
-        // The stock Brilliant discovery name can include the generic panel device label.
-        // Remove it only on positively identified Brilliant MQTT entities and exact prefix.
-        if(roomPrefix && isBrilliantMqtt(e,e && byDevice[e.device]) && name.toLowerCase().indexOf(panelPrefix.toLowerCase())===0 && name.length>panelPrefix.length)
-            name=name.slice(panelPrefix.length);
-        else if(roomPrefix && name.toLowerCase().indexOf(roomPrefix.toLowerCase())===0 && name.length>roomPrefix.length)
-            name=name.slice(roomPrefix.length);
+        function shorten(value) {
+            var name=String(value||"").trim();
+            // Remove the generic device label only for positively identified Brilliant MQTT entities.
+            if(roomPrefix && isBrilliantMqtt(e,e && byDevice[e.device]) && name.toLowerCase().indexOf(panelPrefix.toLowerCase())===0 && name.length>panelPrefix.length)
+                return name.slice(panelPrefix.length).trim();
+            if(roomPrefix && name.toLowerCase().indexOf(roomPrefix.toLowerCase())===0 && name.length>roomPrefix.length)
+                return name.slice(roomPrefix.length).trim();
+            return name;
+        }
+        var name=shorten(attrs(st,id).friendly_name || e && e.name || titleCase(id.split(".")[1]));
+        // A stripped default may be only a load/channel number. Prefer an actual
+        // registry label, then the entity ID; never guess the fixture's purpose.
+        if(meaningfulDefault && (!name || /^\d+$/.test(name))) {
+            var registryName=shorten(e && e.name), entityName=shorten(titleCase(id.split(".")[1]));
+            if(registryName && !/^\d+$/.test(registryName)) return registryName;
+            if(entityName && !/^\d+$/.test(entityName)) return entityName;
+            return titleCase(domainOf(id))+" "+(entityName||name);
+        }
         return name || id;
     }
     function describe(id,e) {
-        var name=displayTitle(id,e), d=domainOf(id), a=attrs(st,id), ico=String(e && e.icon || a.icon || "").replace(/^mdi:/,"");
+        var name=displayTitle(id,e,true), d=domainOf(id), a=attrs(st,id), ico=String(e && e.icon || a.icon || "").replace(/^mdi:/,"");
         // Some Brilliant fan loads are exposed as light.* on/off. Keep their real service domain.
         if(d==="fan" && e && isBlueair(e,byDevice[e.device])) ico="air-filter";
         else if(d==="fan" || /\b(ceiling fan|fan)\b/.test(words(name)) && !/\blight\b/.test(words(name)))
@@ -248,7 +259,7 @@ function build(cfg,raw,st,legacy,status) {
         if(!ico) ico=d==="light" ? "lightbulb-outline" : d==="fan" ? "ceiling-fan" : d==="humidifier" ? "air-humidifier" : "power-socket-us";
         var modes=Array.isArray(a.supported_color_modes)?a.supported_color_modes:[];
         var dims=d==="light" && modes.some(function(mode){return ["brightness","color_temp","hs","xy","rgb","rgbw","rgbww","white"].indexOf(mode)>=0;});
-        return {entity:id,title:name,name:name,domain:d,icon:ico,local:local(e),dimmable:dims};
+        return {entity:id,title:name,name:name,domain:d,icon:ico,local:local(e),dimmable:dims,speedCapable:d==="fan" && !!(Number(a.supported_features||0)&1)};
     }
     function groupLocal(e,depth) {
         var ids=attrs(st,e.entity).entity_id;

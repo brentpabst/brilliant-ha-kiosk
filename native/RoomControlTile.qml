@@ -36,8 +36,11 @@ Tile {
     readonly property color tint: kind==="light"?Theme.amberSoft:Theme.blueSoft
     readonly property string status: !online?"Unavailable":(on?"On":"Off")+
          (on && canLevel && slider.kind!=="humidity"?" · "+Math.round(slider.value*100)+"%":"")
+    readonly property int compactNameLines: Theme.textScale>=1.5?3:2
+    readonly property real compactMinHeight: Math.max(102*Theme.u+Theme.grow(26),
+        16*Theme.u+(canLevel?Math.max(badge.height,sliderText.implicitHeight)+Theme.gap+32*Theme.u:simpleText.implicitHeight))
     unavailable: !online
-    height: compact ? (102*Theme.u+Theme.grow(26)):
+    height: compact ? compactMinHeight:
        (2*Theme.pad + header.height + (canLevel ? Theme.gap + levels.implicitHeight : 0))
     color: compact?(pressed?Theme.cardPressed:on?Theme.onTint:Theme.track):(pressed?Theme.cardPressed:Theme.card)
     radius: compact?Theme.controlRadius:Theme.radius
@@ -66,26 +69,28 @@ Tile {
     Item {
         id: header
         x: compact?8*Theme.u:Theme.pad; y:compact?8*Theme.u:Theme.pad
-        width:parent.width-2*x; height: compact?(canLevel?39:86)*Theme.u+Theme.grow(26):49*Theme.u+Theme.grow(20)
+        width:parent.width-2*x; height: compact?(canLevel?Math.max(39*Theme.u+Theme.grow(26),sliderText.implicitHeight):tile.height-2*y):49*Theme.u+Theme.grow(20)
         // The narrow fan switch is vertically centered; a dimmable light uses the wide badge row.
         Column {
+            id:simpleText
             visible:tile.compact && !tile.canLevel
             anchors.centerIn:parent; width:parent.width; spacing:3*Theme.u
             Icon {name:tile.icon;size:30;color:tile.on?tile.ink:Theme.textDim;anchors.horizontalCenter:parent.horizontalCenter}
-            Label {text:tile.name;size:13;font.weight:Font.DemiBold;width:parent.width;horizontalAlignment:Text.AlignHCenter}
+            Label {text:tile.name;size:13;font.weight:Font.DemiBold;width:parent.width;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap;maximumLineCount:tile.compactNameLines}
             Label {text:tile.status;size:12;color:tile.on?tile.ink:Theme.textDim;width:parent.width;horizontalAlignment:Text.AlignHCenter}
         }
         Rectangle {
             id:badge; visible:!tile.compact||tile.canLevel
-            width:(tile.compact?34:38)*Theme.u;height:width;radius:width/2
+            width:(tile.compact?28:38)*Theme.u;height:width;radius:width/2
             color:tile.on?tile.tint:Theme.track;anchors.verticalCenter:parent.verticalCenter
             Icon {anchors.centerIn:parent;name:tile.icon;size:22;color:tile.on?tile.ink:Theme.textDim}
         }
         Column {
+            id:sliderText
             visible:badge.visible
-            anchors{left:badge.right;leftMargin:8*Theme.u;right:header.right;rightMargin:tile.compact?0:52*Theme.u;verticalCenter:parent.verticalCenter}
+            anchors{left:badge.right;leftMargin:(tile.compact?6:8)*Theme.u;right:header.right;rightMargin:tile.compact?0:52*Theme.u;verticalCenter:parent.verticalCenter}
             spacing:1*Theme.u
-            Label {text:tile.name;size:tile.compact?13:16;width:parent.width;font.weight:Font.DemiBold}
+            Label {text:tile.name;size:tile.compact?13:16;width:parent.width;font.weight:Font.DemiBold;wrapMode:tile.compact?Text.Wrap:Text.NoWrap;maximumLineCount:tile.compact?tile.compactNameLines:1}
             Label {text:tile.status;size:13;width:parent.width;color:tile.on?tile.ink:Theme.textDim}
         }
         Rectangle {

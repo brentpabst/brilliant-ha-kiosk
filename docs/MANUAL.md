@@ -938,7 +938,12 @@ lights and ordinary fans are automatically discovered. Generic `switch` entities
 automatically added; explicitly list intended switches in `ROOM_EXTRA_ENTITIES`.
 Verified physical `LOAD_ENTITY` support remains independent. Registry user-renamed
 entity titles are preserved; recognized Brilliant MQTT-generated panel prefixes
-are omitted from the compact room labels.
+are omitted from the compact room labels. If a default control label would be
+only a number, the panel uses a meaningful registry label or entity ID instead;
+it preserves intentionally renamed entities. Compact peer controls share a row
+equally; a sole control fills the row. A dimmable light paired with a simple
+on/off fan gets a wider slider. Long compact names wrap while the state and
+percentage remain on their own line.
 
 | Optional setting | Value |
 |---|---|
