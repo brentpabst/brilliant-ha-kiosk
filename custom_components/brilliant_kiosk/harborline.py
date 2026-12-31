@@ -47,8 +47,8 @@ HARBORLINE_RELEASES: Mapping[str, PinnedRelease] = {
     # Exact merged upstream nightly + native QA/reconnect fixes.
     # 6f7db3b311026c7bac83d04ae2278068a2cfdd8e (PR #15 at 2c87d147e06fbc180cd5d107d820bd707952ff57).
     "v1.7.8-harborline.4": PinnedRelease(
-        sha256="83034ebda1b9003bb202fa5423c16e43f4fc5ba59d76bb4b0d4bc10d69ff9f52",
-        size=1951383,
+        sha256="a5cfe10fb331c16e33e51c3ac5d9565f95b8b1e974b0064eea711e7e13260a25",
+        size=1951401,
     ),
 }
 

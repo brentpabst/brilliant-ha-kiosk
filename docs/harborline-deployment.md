@@ -30,8 +30,9 @@ are separate packages. This fork does not publish or replace the upstream PyPI p
 * The fifth catalog entry, `v1.7.8-harborline.4`, is built twice, byte-identically, from reviewed
   native source `6f7db3b311026c7bac83d04ae2278068a2cfdd8e` (merge `2c87d147e06fbc180cd5d107d820bd707952ff57`,
   upstream pin `479d72b550727fb6a60f268688b5bfbb7d87308a` / `nightly-20261230`). It contains 166 manifest
-  files, size 1,951,383 bytes, and SHA-256
-  `83034ebda1b9003bb202fa5423c16e43f4fc5ba59d76bb4b0d4bc10d69ff9f52`. Roll back to `v1.7.8-harborline.3`
+  files, size 1,951,401 bytes, and SHA-256
+  `a5cfe10fb331c16e33e51c3ac5d9565f95b8b1e974b0064eea711e7e13260a25`. Build from a Linux tree
+  (workflow/git archive), not a Windows bind mount. Roll back to `v1.7.8-harborline.3`
   if needed. The matching fork integration version is `0.5.12+harborline.2`.
 * Publish the exact reviewed archive as the matching fork release asset, e.g.
   `brilliant-ha-kiosk-v1.7.8-harborline.4.tar.gz` on tag `v1.7.8-harborline.4`.

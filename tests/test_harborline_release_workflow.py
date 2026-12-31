@@ -194,9 +194,9 @@ class WorkflowTests(unittest.TestCase):
         )
         nightly = release.reviewed_plan("v1.7.8-harborline.4")
         assert nightly.source == "6f7db3b311026c7bac83d04ae2278068a2cfdd8e"
-        assert nightly.size == 1951383
+        assert nightly.size == 1951401
         assert (
-            nightly.sha256 == "83034ebda1b9003bb202fa5423c16e43f4fc5ba59d76bb4b0d4bc10d69ff9f52"
+            nightly.sha256 == "a5cfe10fb331c16e33e51c3ac5d9565f95b8b1e974b0064eea711e7e13260a25"
         )
         with self.assertRaises(release.Refused):
             release.reviewed_plan("v1.7.8-harborline.5")

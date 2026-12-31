@@ -54,7 +54,7 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
         "1a6cae85bc4cdd26105fd33786745de2e73de04a4d424583750628e32dd09e15", 1938279
     )
     assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
-        "83034ebda1b9003bb202fa5423c16e43f4fc5ba59d76bb4b0d4bc10d69ff9f52", 1951383
+        "a5cfe10fb331c16e33e51c3ac5d9565f95b8b1e974b0064eea711e7e13260a25", 1951401
     )
     for release in catalog():
         assert pinned_harborline(release) == HARBORLINE_RELEASES[release.tag]
