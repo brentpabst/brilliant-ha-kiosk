@@ -27,8 +27,14 @@ are separate packages. This fork does not publish or replace the upstream PyPI p
   `1a6cae85bc4cdd26105fd33786745de2e73de04a4d424583750628e32dd09e15`. All earlier reviewed pins remain unchanged.
   The matching fork integration version is `0.5.11+harborline.4`. Room-first is opt-in
   via `ROOM_UI=1`; the existing dashboard and stock appearance remain the default.
+* The fifth catalog entry, `v1.7.8-harborline.4`, is built twice, byte-identically, from reviewed
+  native source `6f7db3b311026c7bac83d04ae2278068a2cfdd8e` (merge `2c87d147e06fbc180cd5d107d820bd707952ff57`,
+  upstream pin `479d72b550727fb6a60f268688b5bfbb7d87308a` / `nightly-20261230`). It contains 166 manifest
+  files, size 1,951,383 bytes, and SHA-256
+  `83034ebda1b9003bb202fa5423c16e43f4fc5ba59d76bb4b0d4bc10d69ff9f52`. Roll back to `v1.7.8-harborline.3`
+  if needed. The matching fork integration version is `0.5.12+harborline.2`.
 * Publish the exact reviewed archive as the matching fork release asset, e.g.
-  `brilliant-ha-kiosk-v1.7.8-harborline.3.tar.gz` on tag `v1.7.8-harborline.3`.
+  `brilliant-ha-kiosk-v1.7.8-harborline.4.tar.gz` on tag `v1.7.8-harborline.4`.
   The tag must identify its corresponding reviewed native source above. Independently download it and verify size,
   SHA-256 and internal manifest against the integration's pinned catalog before installing.
   No release is claimed to be published merely because a pin exists. A missing or mismatched
@@ -39,7 +45,7 @@ are separate packages. This fork does not publish or replace the upstream PyPI p
 ### Publish through GitHub Actions
 
 In the fork's **Actions → Harborline trial release → Run workflow**, select branch **main**
-and the intended reviewed tag (**v1.7.8-harborline.3** is the new default). The default unchecked **Publish** setting only builds and
+and the intended reviewed tag (**v1.7.8-harborline.4** is the new default). The default unchecked **Publish** setting only builds and
 verifies the pinned archive, and saves the three verified assets for review. No tag or release
 is created in this mode. Once the owner approves publication, dispatch again with **Publish**
 checked. The workflow repeats all checks before it creates anything.
@@ -109,7 +115,7 @@ update offered by Repairs is an upstream update, not a new fork management packa
    action: brilliant_kiosk.install_version
    data:
      config_entry_id: 01J0EXAMPLE
-     tag: v1.7.8-harborline.3
+     tag: v1.7.8-harborline.4
    ```
    This uses the existing host-key-pinned SSH connection, archive verification, detached
    `ha-kiosk-setup` installation and connected-heartbeat/automatic rollback. It does not send

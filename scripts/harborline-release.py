@@ -29,6 +29,7 @@ SOURCES = {
     "v1.7.8-harborline.1": "15c920e0341718f6f68618064393ab33b35621f8",
     "v1.7.8-harborline.2": "34b7349d6d29740798c34710007ee2ef539c1ffd",
     "v1.7.8-harborline.3": "2e33731ae15337bafbc930b4462e53e3ed24ae15",
+    "v1.7.8-harborline.4": "6f7db3b311026c7bac83d04ae2278068a2cfdd8e",
 }
 
 

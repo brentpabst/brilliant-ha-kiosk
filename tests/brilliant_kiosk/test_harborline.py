@@ -28,8 +28,9 @@ from .conftest import HEALTH, STABLE, entity_id, make_entry, make_panel, setup_e
 
 TAG = "v1.7.7-harborline.1"
 V178_TAG = "v1.7.8-harborline.1"
-PREVIOUS_TAG = "v1.7.8-harborline.2"
-LATEST_TAG = "v1.7.8-harborline.3"
+SCREENSAVER_TAG = "v1.7.8-harborline.2"
+PREVIOUS_TAG = "v1.7.8-harborline.3"
+LATEST_TAG = "v1.7.8-harborline.4"
 BUNDLE = b"reviewed test bundle"
 PIN = PinnedRelease(hashlib.sha256(BUNDLE).hexdigest(), len(BUNDLE))
 
@@ -39,18 +40,21 @@ def test_catalog_is_canonical_and_independent_of_remote_metadata() -> None:
         assert harborline_version(tag) is not None
         assert re.fullmatch(r"[0-9a-f]{64}", pin.sha256)
         assert 0 < pin.size < 50 * 1024 * 1024
-    assert set(HARBORLINE_RELEASES) == {TAG, V178_TAG, PREVIOUS_TAG, LATEST_TAG}
+    assert set(HARBORLINE_RELEASES) == {TAG, V178_TAG, SCREENSAVER_TAG, PREVIOUS_TAG, LATEST_TAG}
     assert HARBORLINE_RELEASES[TAG] == PinnedRelease(
         "cf9bf3bec5faf92483307f8bf4989d270c5271ddd3166b07834b1269b6336cdc", 1880113
     )
     assert HARBORLINE_RELEASES[V178_TAG] == PinnedRelease(
         "b3f74cfdf485f83b6ad8865be8234887eeacf992e3e0338b0bdcabd58238bc6c", 1894211
     )
-    assert HARBORLINE_RELEASES[PREVIOUS_TAG] == PinnedRelease(
+    assert HARBORLINE_RELEASES[SCREENSAVER_TAG] == PinnedRelease(
         "afde2ef58fadf19552b01273ca9c1a659d32a5229e79cbf0449a4cd0d2eb6c07", 1899519
     )
-    assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
+    assert HARBORLINE_RELEASES[PREVIOUS_TAG] == PinnedRelease(
         "1a6cae85bc4cdd26105fd33786745de2e73de04a4d424583750628e32dd09e15", 1938279
+    )
+    assert HARBORLINE_RELEASES[LATEST_TAG] == PinnedRelease(
+        "83034ebda1b9003bb202fa5423c16e43f4fc5ba59d76bb4b0d4bc10d69ff9f52", 1951383
     )
     for release in catalog():
         assert pinned_harborline(release) == HARBORLINE_RELEASES[release.tag]
