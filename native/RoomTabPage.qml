@@ -12,6 +12,7 @@ Item {
     property var timers: []
     property var alerts: []
     property bool active: false
+    property bool commandsAllowed: true
     property string effectMode: "full"
     signal navigate(int index)
     readonly property var names: ["Room","Lighting","Climate","Music","Weather"]
@@ -57,8 +58,12 @@ Item {
         id:header; x:16*Theme.u; y:14*Theme.u; width:page.width-32*Theme.u; height:clock.height
         ClockReadout { id:clock; objectName:"roomClock"; width:page.tab===0?parent.width:parent.width*.64; preferredSize:53; dateSize:13; dateGap:0; stackRatio:.43; stackSpacing:-.12; now:page.now }
         Label { visible:page.tab!==0; anchors{right:parent.right;verticalCenter:parent.verticalCenter} width:parent.width*.34
-            size:24; text:page.names[page.tab]||""; horizontalAlignment:Text.AlignRight; font.family:Theme.displayFont
+            objectName:"roomTabTitle"; size:24; text:page.names[page.tab]||""; horizontalAlignment:Text.AlignRight; font.family:Theme.displayFont
             font.weight:Font.Normal; fontSizeMode:Text.HorizontalFit; minimumPixelSize:Math.round(18*Theme.u) }
+        Label { objectName:"roomRegistryStatus"; visible:page.tab!==0&&!page.commandsAllowed
+            anchors{right:parent.right;top:parent.top} width:parent.width*.34
+            size:11; text:"REFRESHING"; color:Theme.textDim; horizontalAlignment:Text.AlignRight
+            fontSizeMode:Text.HorizontalFit;minimumPixelSize:Math.round(9*Theme.u) }
     }
     Column {
         id:alerts; objectName:"roomAlertRows"; x:header.x; width:header.width; spacing:3*Theme.u
@@ -86,9 +91,9 @@ Item {
             Loader { width:parent.width; active:true; sourceComponent:page.tab===0?room:page.tab===1?lighting:page.tab===2?climate:page.tab===3?music:weather }
         }
     }
-    Component {id:lighting; RoomLightingPage {context:page.context;active:page.active;compact:false}}
-    Component {id:climate; RoomClimatePage {context:page.context;active:page.active}}
-    Component {id:music; RoomMusicPage {context:page.context;active:page.active}}
+    Component {id:lighting; RoomLightingPage {context:page.context;active:page.active;commandsAllowed:page.commandsAllowed;compact:false}}
+    Component {id:climate; RoomClimatePage {context:page.context;active:page.active;commandsAllowed:page.commandsAllowed}}
+    Component {id:music; RoomMusicPage {context:page.context;active:page.active;commandsAllowed:page.commandsAllowed}}
     Component {id:weather; RoomWeatherPage {context:page.context;active:page.active;now:page.now;effectMode:page.effectMode;alertRows:page.alerts;showAlerts:false}}
     Component {
         id:room
@@ -98,11 +103,11 @@ Item {
                 width:parent.width; height:controlBody.height+2*Theme.pad; radius:Theme.radius; color:Theme.card; border.color:Theme.border; border.width:Math.max(1,Theme.u*.5)
                 Column { id:controlBody; x:Theme.pad;y:Theme.pad;width:parent.width-2*Theme.pad;spacing:Theme.gap
                     Item { width:parent.width;height:21*Theme.u+Theme.grow(12)
-                        Label { text:"LIGHTING & CONTROLS";size:12;color:Theme.textDim;font.weight:Font.DemiBold;font.letterSpacing:Theme.u*.65; anchors.verticalCenter:parent.verticalCenter }
+                        Label { objectName:"roomLightingTitle"; text:page.commandsAllowed?"LIGHTING & CONTROLS":"LIGHTING & CONTROLS · REFRESHING";width:parent.width-24*Theme.u;fontSizeMode:Text.HorizontalFit;minimumPixelSize:Math.round(9*Theme.u);size:12;color:Theme.textDim;font.weight:Font.DemiBold;font.letterSpacing:Theme.u*.65; anchors.verticalCenter:parent.verticalCenter }
                         Icon { name:"chevron-right";size:18;color:Theme.textDim;anchors{right:parent.right;verticalCenter:parent.verticalCenter} }
                         MouseArea {anchors.fill:parent;onClicked:if(!Panel.multi)page.navigate(1)}
                     }
-                    RoomLightingPage { width:parent.width;context:page.context;active:page.active;compact:true }
+                    RoomLightingPage { width:parent.width;context:page.context;active:page.active;commandsAllowed:page.commandsAllowed;compact:true }
                 }
             }
             Rectangle {
@@ -133,6 +138,6 @@ Item {
         }
     }
     Component {id:timerGlance; RoomTimerGlance {width:parent.width;height:implicitHeight;timers:page.timers}}
-    Component {id:musicGlance; RoomMusicGlance {width:parent.width;context:page.context;active:page.active}}
+    Component {id:musicGlance; RoomMusicGlance {width:parent.width;context:page.context;active:page.active;commandsAllowed:page.commandsAllowed}}
     Component {id:weatherGlance; RoomWeatherGlance {width:parent.width;context:page.context;active:page.active;now:page.now;effectMode:page.effectMode;alertRows:page.alerts}}
 }

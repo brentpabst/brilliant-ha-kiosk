@@ -9,6 +9,7 @@ Tile {
     property var entry: ({})
     property bool compact: false
     property bool active: true
+    property bool commandsAllowed: true
     entity: entry&&entry.entity || ""
     name: entry&&entry.title || ""
     icon: Model.symbol(entry)
@@ -30,13 +31,16 @@ Tile {
        ? (Panel.dims && kind !== "fan" ? {kind:"brightness",value:Panel.level,valid:true}:null)
        : (online ? Model.slider(entry, st):null)
     readonly property bool canLevel: !!slider && slider.valid
-    readonly property bool canToggle: online && (local || ["light","fan","switch","humidifier"].indexOf(domain)>=0 && (stateText==="on"||stateText==="off"))
+    readonly property bool canToggle: online && (local||commandsAllowed) && (local || ["light","fan","switch","humidifier"].indexOf(domain)>=0 && (stateText==="on"||stateText==="off"))
     readonly property color ink: kind==="light"?Theme.amber:kind==="switch"?Theme.blue:Theme.info
     readonly property color tint: kind==="light"?Theme.amberSoft:Theme.blueSoft
     readonly property string status: !online?"Unavailable":(on?"On":"Off")+
          (on && canLevel && slider.kind!=="humidity"?" · "+Math.round(slider.value*100)+"%":"")
+    readonly property int compactNameLines: Theme.textScale>=1.5?3:2
+    readonly property real compactMinHeight: Math.max(102*Theme.u+Theme.grow(26),
+        16*Theme.u+(canLevel?Math.max(badge.height,sliderText.implicitHeight)+Theme.gap+32*Theme.u:simpleText.implicitHeight))
     unavailable: !online
-    height: compact ? (102*Theme.u+Theme.grow(26)):
+    height: compact ? compactMinHeight:
        (2*Theme.pad + header.height + (canLevel ? Theme.gap + levels.implicitHeight : 0))
     color: compact?(pressed?Theme.cardPressed:on?Theme.onTint:Theme.track):(pressed?Theme.cardPressed:Theme.card)
     radius: compact?Theme.controlRadius:Theme.radius
@@ -47,7 +51,7 @@ Tile {
         else sent(Ha.callService(domain,domain==="humidifier"?(on?"turn_off":"turn_on"):"toggle",null,entity));
     }
     function setLevel(v) {
-        if(!canLevel||Panel.multi)return;
+        if(!canLevel||Panel.multi||(!local&&!commandsAllowed))return;
         if(!local&&(!Ha.connected||!Ha.entityFresh(entity)))return;
         if(local)Panel.setLevel(v);
         else {
@@ -55,6 +59,7 @@ Tile {
             if(command)sent(Ha.callService(command.domain,command.service,command.data,entity));
         }
     }
+    tapArea.enabled: canToggle
     onTapped: toggleLoad()
     onEntityChanged: refresh()
     Connections {
@@ -64,26 +69,28 @@ Tile {
     Item {
         id: header
         x: compact?8*Theme.u:Theme.pad; y:compact?8*Theme.u:Theme.pad
-        width:parent.width-2*x; height: compact?(canLevel?39:86)*Theme.u+Theme.grow(26):49*Theme.u+Theme.grow(20)
+        width:parent.width-2*x; height: compact?(canLevel?Math.max(39*Theme.u+Theme.grow(26),sliderText.implicitHeight):tile.height-2*y):49*Theme.u+Theme.grow(20)
         // The narrow fan switch is vertically centered; a dimmable light uses the wide badge row.
         Column {
+            id:simpleText
             visible:tile.compact && !tile.canLevel
             anchors.centerIn:parent; width:parent.width; spacing:3*Theme.u
             Icon {name:tile.icon;size:30;color:tile.on?tile.ink:Theme.textDim;anchors.horizontalCenter:parent.horizontalCenter}
-            Label {text:tile.name;size:13;font.weight:Font.DemiBold;width:parent.width;horizontalAlignment:Text.AlignHCenter}
+            Label {text:tile.name;size:13;font.weight:Font.DemiBold;width:parent.width;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap;maximumLineCount:tile.compactNameLines}
             Label {text:tile.status;size:12;color:tile.on?tile.ink:Theme.textDim;width:parent.width;horizontalAlignment:Text.AlignHCenter}
         }
         Rectangle {
             id:badge; visible:!tile.compact||tile.canLevel
-            width:(tile.compact?34:38)*Theme.u;height:width;radius:width/2
+            width:(tile.compact?28:38)*Theme.u;height:width;radius:width/2
             color:tile.on?tile.tint:Theme.track;anchors.verticalCenter:parent.verticalCenter
             Icon {anchors.centerIn:parent;name:tile.icon;size:22;color:tile.on?tile.ink:Theme.textDim}
         }
         Column {
+            id:sliderText
             visible:badge.visible
-            anchors{left:badge.right;leftMargin:8*Theme.u;right:header.right;rightMargin:tile.compact?0:52*Theme.u;verticalCenter:parent.verticalCenter}
+            anchors{left:badge.right;leftMargin:(tile.compact?6:8)*Theme.u;right:header.right;rightMargin:tile.compact?0:52*Theme.u;verticalCenter:parent.verticalCenter}
             spacing:1*Theme.u
-            Label {text:tile.name;size:tile.compact?13:16;width:parent.width;font.weight:Font.DemiBold}
+            Label {text:tile.name;size:tile.compact?13:16;width:parent.width;font.weight:Font.DemiBold;wrapMode:tile.compact?Text.Wrap:Text.NoWrap;maximumLineCount:tile.compact?tile.compactNameLines:1}
             Label {text:tile.status;size:13;width:parent.width;color:tile.on?tile.ink:Theme.textDim}
         }
         Rectangle {
@@ -100,7 +107,7 @@ Tile {
         anchors{left:parent.left;right:parent.right;bottom:parent.bottom;margins:tile.compact?8*Theme.u:Theme.pad}
         spacing:5*Theme.u
         Label {visible:!tile.compact;text:tile.slider&&tile.slider.kind==="humidity"?"Target Humidity · "+Math.round(tile.slider.min+tile.slider.value*(tile.slider.max-tile.slider.min))+"%":tile.slider&&tile.slider.kind==="speed"?"Fan Speed":"Brightness";size:13;color:Theme.textDim}
-        Bar {objectName:"roomLevelBar";width:parent.width;height:(tile.compact?32:40)*Theme.u;value:tile.slider?tile.slider.value:0;fill:Theme.blue;onCommitted:tile.setLevel(v);onTapped:tile.toggleLoad()}
+        Bar {objectName:"roomLevelBar";enabled:tile.local||tile.commandsAllowed;width:parent.width;height:(tile.compact?32:40)*Theme.u;value:tile.slider?tile.slider.value:0;fill:Theme.blue;onCommitted:tile.setLevel(v);onTapped:tile.toggleLoad()}
         Rectangle {visible:!tile.compact;width:parent.width;height:1;color:Theme.border}
         Row {
             visible:!tile.compact
@@ -112,7 +119,7 @@ Tile {
                     readonly property bool selected:tile.slider&&Math.round(tile.slider.value*100)===modelData
                     color:selected?Theme.blueSoft:Theme.track;border.color:selected?Theme.blue:"transparent";border.width:1
                     Label {anchors.centerIn:parent;text:tile.slider&&tile.slider.kind==="humidity"?Math.round(tile.slider.min+(tile.slider.max-tile.slider.min)*modelData/100)+"%":modelData+"%";size:12;color:parent.selected?Theme.blue:Theme.text}
-                    MouseArea {anchors.fill:parent;enabled:tile.canLevel;onClicked:tile.setLevel(modelData/100)}
+                    MouseArea {anchors.fill:parent;enabled:tile.canLevel&&(tile.local||tile.commandsAllowed);onClicked:tile.setLevel(modelData/100)}
                 }
             }
         }

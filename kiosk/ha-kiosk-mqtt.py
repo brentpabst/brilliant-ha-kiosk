@@ -234,7 +234,7 @@ class KioskMqtt:
                 topics.discard(topic)   # the other integration owns it now: never withdraw it again
 
     load_switchable = True   # False when the bridge's load peripheral has no `on` variable
-    load_has_level = True    # False for an on/off load: no `intensity` variable (#31)
+    load_has_level = False   # only a load with known brightness support
     load_read = False        # nothing is offered for the load before its variables were read once
     load_missed = frozenset()   # what the last look found gone (see _look_for_loads)
 
@@ -271,7 +271,7 @@ class KioskMqtt:
         that is reconfigured in Brilliant's app, or was unreadable at first, is put right here."""
         if not v:                       # nothing at all: Brilliant is still starting it
             return
-        kind = "intensity" in v if "on" in v else None
+        kind = common.load_supports_brightness(v) if "on" in v else None
         if n in self.extra and self.extra[n] == kind:
             return
         key = self._load_key(n)
@@ -311,7 +311,9 @@ class KioskMqtt:
             if load in self.peripherals:
                 v = self.control.variables(load)
                 if v or not self.load_read:     # none at all: Brilliant is still starting it
-                    self.load_switchable, self.load_has_level = "on" in v, "intensity" in v
+                    self.load_switchable = "on" in v
+                    if self.load_switchable:
+                        self.load_has_level = common.load_supports_brightness(v)
                 self.load_read = self.load_read or bool(v)
         except Exception as e:
             print(f"mqtt: peripheral list: {e}", flush=True)
@@ -472,14 +474,12 @@ class KioskMqtt:
             if topic == f"{self.disc}/status":
                 if payload == "online":
                     self.publish_discovery()
-            elif topic == f"{self.base}/load/set" and self.has_load():
-                self.control.apply(self._load_request(payload))
-                self.last.pop("load/state", None)
+            elif topic == f"{self.base}/load/set" and not self.kiosk_only and self.has_load():
+                self._apply_load_command("load", payload)
             elif (m := re.fullmatch(re.escape(self.base) + r"/load_(\d+)/set", topic)):
                 n = int(m.group(1))
                 if self.extra.get(n) is not None:       # only a load HA was offered a light for
-                    self.control.apply(self._load_request(payload), f"gangbox_peripheral_{n}")
-                    self.last.pop(f"{self._load_key(n)}/state", None)
+                    self._apply_load_command(self._load_key(n), payload, f"gangbox_peripheral_{n}")
             elif topic == f"{self.base}/wake/press":
                 common.wake_screen()
             elif topic == f"{self.base}/text_scale/set":
@@ -504,15 +504,30 @@ class KioskMqtt:
         except Exception as e:
             print(f"mqtt: {topic}: {e}", flush=True)
 
+    def _apply_load_command(self, key, payload, peripheral=None):
+        # Discovery may lag a reconfiguration. Read the actual peripheral again before accepting
+        # commands, including during the grace period for a load which disappeared.
+        v = self.control.variables(peripheral) if peripheral is not None else self.control.variables()
+        if "on" not in v:
+            return
+        req = self._load_request(payload, common.load_supports_brightness(v))
+        if req:
+            if peripheral is None:
+                self.control.apply(req)
+            else:
+                self.control.apply(req, peripheral)
+            self.last.pop(f"{key}/state", None)
+
     @staticmethod
-    def _load_request(payload):
+    def _load_request(payload, has_level):
         """HA's JSON light command as a request for the bridge's LoadControl.apply."""
         cmd = json.loads(payload)
-        if "brightness" in cmd:
-            return {"brightness": cmd["brightness"]}
+        req = {}
         if cmd.get("state") in ("ON", "OFF"):
-            return {"on": cmd["state"] == "ON"}
-        return {}
+            req["on"] = cmd["state"] == "ON"
+        if has_level and "brightness" in cmd:
+            req["brightness"] = cmd["brightness"]
+        return req
 
     def _look_for_loads(self):
         """Publish again when Brilliant added or dropped a load since the last look: it can drop
@@ -522,16 +537,14 @@ class KioskMqtt:
         def seen():     # the peripherals, and what the bridge's own load can do
             if os.environ.get("BRIDGE_LOAD", "gangbox_peripheral_0") not in self.peripherals:
                 return set(self.peripherals)
-            return (set(self.peripherals) | ({"on"} if self.load_switchable else set())
-                    | ({"level"} if self.load_has_level else set()))
-        before = seen()
+            return set(self.peripherals) | ({"on"} if self.load_switchable else set())
+        before, had_level = seen(), self.load_has_level
         self._read_peripherals()
         gone = before - seen()
         keep, self.load_missed = gone - self.load_missed, gone
-        self.peripherals = set(self.peripherals) | (keep - {"on", "level"})
+        self.peripherals = set(self.peripherals) | (keep - {"on"})
         self.load_switchable = self.load_switchable or "on" in keep
-        self.load_has_level = self.load_has_level or "level" in keep
-        if seen() != before:
+        if seen() != before or had_level != self.load_has_level:
             self.publish_discovery(look=False)      # what was just found, not another look
 
     # ---------- state ----------
@@ -610,7 +623,7 @@ class KioskMqtt:
 
     def _pub_load(self, key, v):
         state = {"state": "ON" if v["on"] == "1" else "OFF"}
-        if "intensity" in v:
+        if common.load_supports_brightness(v):
             state["brightness"] = round(100 * int(v["intensity"]) / common.level_max(v))
         self._pub(f"{key}/state", json.dumps(state))
 
@@ -653,6 +666,11 @@ class KioskMqtt:
             try:                        # it can become always-on, or go: _look_for_loads sees to that
                 v = self.control.variables()
                 if "on" in v:
+                    has_level = common.load_supports_brightness(v)
+                    if self.load_has_level != has_level:
+                        self.load_has_level = has_level
+                        self._light("load", "Wired light", has_level)
+                        self.last.pop("load/state", None)
                     self._pub_load("load", v)
                 main = self._main_gang()
                 if v and main is not None:

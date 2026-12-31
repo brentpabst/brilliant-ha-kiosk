@@ -74,14 +74,19 @@ Item {
  property bool passed:false
  property string failure:""
  function check(ok,message){if(!ok&&!failure)failure=message}
+ function tileFor(item,entity) {if(item.entity===entity)return item;for(var i=0;i<item.children.length;i++){var result=tileFor(item.children[i],entity);if(result)return result;}return null;}
+ function labelFor(item,text) {if(item.visible&&item.text===text)return item;for(var i=0;i<item.children.length;i++){var result=labelFor(item.children[i],text);if(result)return result;}return null;}
  function find(item,name) {if(item.objectName===name)return item;for(var i=0;i<item.children.length;i++){var result=find(item.children[i],name);if(result)return result;}return null;}
  property var modelCfg:({ready:true,floor:"2nd Floor",climate:"climate.main",temperatureUnit:"°F",
-  controls:[{entity:"light.demo",title:"Fan Light",icon:"ceiling-fan-light"},{entity:"light.fan",title:"Ceiling Fan",icon:"ceiling-fan"},{entity:"light.entry",title:"Entry Light"}],
+  controls:[{entity:"light.demo",title:"Fan Light",icon:"ceiling-fan-light",dimmable:true},{entity:"light.fan",title:"Ceiling Fan",icon:"ceiling-fan"},{entity:"light.entry",title:"Entry Light"}],
   roomActivity:"select.room_activity",roomClimate:"climate.room",vents:[{entity:"cover.vent",title:"Vent 1"},{entity:"cover.offline",title:"Vent 2"}],
   airQuality:[{entity:"fan.purifier",title:"Air Purifier",icon:"air-filter"}]})
  RoomClimatePage {id:climate;width:656;context:modelCfg}
  RoomLightingPage {id:lighting;width:656;context:modelCfg;visible:false}
  RoomLightingPage {id:compact;width:656;context:modelCfg;compact:true;visible:false}
+ RoomLightingPage {id:peers;width:600;context:({ready:true,controls:[modelCfg.controls[0],{entity:"light.entry",title:"Overhead Ceiling Light",dimmable:true}]});compact:true}
+ RoomLightingPage {id:single;width:600;context:({ready:true,controls:[modelCfg.controls[0]]});compact:true}
+ RoomLightingPage {id:twoSliders;width:600;context:({ready:true,controls:[modelCfg.controls[0],{entity:"fan.purifier",title:"Ceiling Fan",speedCapable:true}]});compact:true}
  RoomControlTile {id:tile;width:400;entry:modelCfg.controls[0];visible:false}
  RoomControlTile {id:fan;width:210;entry:modelCfg.controls[1];compact:true;visible:false}
  Component.onCompleted:Qt.callLater(run)
@@ -97,7 +102,7 @@ Item {
       "cover.offline":{state:"unavailable",attributes:{}},
       "light.demo":{state:"on",attributes:{brightness:191,supported_color_modes:["brightness"]}},
       "light.fan":{state:"on",attributes:{supported_color_modes:["onoff"]}},
-      "light.entry":{state:"off",attributes:{supported_color_modes:["onoff"]}},
+      "light.entry":{state:"on",attributes:{brightness:255,supported_color_modes:["brightness"]}},
       "fan.purifier":{state:"on",attributes:{supported_features:1,percentage:50}}
         })
         for(var k in Ha.states)Ha._seen[k]=true;
@@ -107,6 +112,22 @@ Item {
     check(climate.setpoints.length===1,"setpoint feature")
     check(climate.formatTemp(climate.ta.current_temperature)==="74.0","one decimal")
     check(compact.selectedControls.length===2 && lighting.selectedControls.length===2,"compact/lighting controls")
+    var peer1=tileFor(peers,"light.demo"),peer2=tileFor(peers,"light.entry");
+    check(peer1&&peer2&&Math.abs(peer1.width-peer2.width)<1,"peer lights use equal width")
+    check(Math.abs(peer1.height-peer2.height)<1,"peer lights share row height")
+    check(tileFor(single,"light.demo").width===single.width,"single light fills row")
+    check(tileFor(single,"light.demo").height===102*Theme.u,"single short label retains compact height")
+    check(tileFor(compact,"light.demo").width>tileFor(compact,"light.fan").width,"dimmer wider than simple fan")
+    check(Math.abs(tileFor(twoSliders,"light.demo").width-tileFor(twoSliders,"fan.purifier").width)<1,"two slider controls use equal width")
+    var longLabel=labelFor(peer2,"Overhead Ceiling Light"), fullStatus=labelFor(peer2,"On · 100%");
+    check(longLabel&&!longLabel.truncated&&longLabel.lineCount<=2,"long peer label fits across two lines")
+    check(fullStatus&&!fullStatus.truncated,"peer status shows entire percentage")
+    check(longLabel&&fullStatus&&longLabel.parent.height<=longLabel.parent.parent.height,"name and status fit header "+longLabel.parent.height+" vs "+longLabel.parent.parent.height)
+    Theme.textScale=1.25
+    check(!longLabel.truncated&&!fullStatus.truncated&&longLabel.parent.height<=longLabel.parent.parent.height,"enlarged peer labels retain status")
+    Theme.textScale=1.5
+    check(!longLabel.truncated&&!fullStatus.truncated&&longLabel.parent.height<=longLabel.parent.parent.height,"largest selectable text size retains labels")
+    Theme.textScale=1
     check(tile.canLevel && tile.status==="On · 75%","brightness inside tile")
     check(fan.icon==="ceiling-fan"&&!fan.canLevel,"non-dimmable ceiling fan")
     check(tile.height>fan.height,"bar card layout")
@@ -122,13 +143,22 @@ Item {
     check(Ha.calls[4].data.fan_mode==="circulate","available fan mode")
     climate.toggleActivity()
     check(Ha.calls[5].entity==="select.room_activity"&&Ha.calls[5].data.option==="Inactive","local room activity")
+    climate.bump("temperature",1);
+    var tileHeight=tile.height;
+    tile.commandsAllowed=false;fan.commandsAllowed=false;climate.commandsAllowed=false;
+    check(tile.online&&tile.canLevel&&tile.height===tileHeight&&!tile.canToggle,"refresh preserves visible read-only controls");
+    check(climate.pendingDelta===0,"registry refresh cancels a pending setpoint");
+    tile.setLevel(.75);tile.toggleLoad();fan.toggleLoad();climate.bump("temperature",1);climate.flush();climate.setMode("off");climate.setFanMode("on");climate.toggleActivity();
+    check(Ha.calls.length===6,"registry refresh blocked every remote command");
+    tile.commandsAllowed=true;fan.commandsAllowed=true;climate.commandsAllowed=true;
+    check(tile.canToggle&&climate.pendingDelta===0,"registry refresh restored controls without replaying a command");
     Ha.connected=false;tile.setLevel(.75);fan.toggleLoad();climate.setMode("off")
     check(Ha.calls.length===6,"offline commands blocked")
     check(!tile.online&&!fan.canToggle&&!climate.thermostat,"offline states")
     Ha._seen=({});Ha.statesReady=false;Ha.connected=true;tile.setLevel(.8);climate.setMode("off");check(Ha.calls.length===6,"cached state blocked on reconnect")
     for(var k in Ha.states)Ha._seen[k]=true;Ha._bumpFresh();Ha.statesReady=true;Ha.statesLoaded();check(tile.online,"fresh reconnect restored")
     Ha.connected=true;Panel.available=true;Panel.loadEntity=fan.entity;Panel.dims=false;Panel.on=true
-    Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
+    fan.commandsAllowed=false;Ha.connected=false;fan.toggleLoad();check(!Panel.on,"local bridge retained offline")
     check(Ha.calls.length===6,"offline local bridge never sends an HA call")
     Panel.wired=false;Panel.on=true;fan.toggleLoad();check(Panel.on&&!fan.canToggle,"unknown wired output is blocked")
     check(Ha.calls.length===6,"unconfirmed wired output never sends an HA call")
@@ -152,6 +182,7 @@ assert obj is not None, [e.toString() for e in component.errors()]
 def done():
     assert obj.property("passed"), obj.property("failure")
     app.exit(0)
+engine.quit.connect(done)
 QTimer.singleShot(10000,done)
 sys.exit(app.exec_())
 """

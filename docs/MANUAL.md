@@ -451,11 +451,12 @@ INTERCOM_MIC=1       # ...and can talk too (mic). Leave it off on bedroom panels
 
 A panel with `KIOSK_INTERCOM=1` alone is **receive only**: its microphone is never opened.
 
-**Talking.** On a panel with `INTERCOM_MIC=1`, a round microphone button appears above the tabs
-(bottom right) as soon as another intercom panel is online. Hold it to talk, let go to stop. The
-small label under it is the target; tap it to step through the rooms and **All panels**. A talk
-stops by itself after `INTERCOM_MAX_SECS`. The button's ring turns blue while another panel is
-talking to this one.
+**Talking.** On a room-first panel with `INTERCOM_MIC=1`, Intercom appears in the bottom
+navigation bar when another intercom panel is online. Tap it to choose a target; press and hold
+it to talk to that target, then let go to stop. A short tap never opens the microphone. The
+microphone icon turns red while talking and blue while receiving. On the legacy layout, the
+original round button appears above the tabs: hold the button to talk, and tap its small label
+to cycle through targets. A talk stops by itself after `INTERCOM_MAX_SECS`.
 
 **How it works.** Audio is 16 kHz mono PCM in RTP packets over UDP port `INTERCOM_PORT` (20 ms
 packets, about 256 kbit/s while someone talks, nothing otherwise). Brilliant's firewall already
@@ -938,7 +939,12 @@ lights and ordinary fans are automatically discovered. Generic `switch` entities
 automatically added; explicitly list intended switches in `ROOM_EXTRA_ENTITIES`.
 Verified physical `LOAD_ENTITY` support remains independent. Registry user-renamed
 entity titles are preserved; recognized Brilliant MQTT-generated panel prefixes
-are omitted from the compact room labels.
+are omitted from the compact room labels. If a default control label would be
+only a number, the panel uses a meaningful registry label or entity ID instead;
+it preserves intentionally renamed entities. Compact peer controls share a row
+equally; a sole control fills the row. A dimmable light paired with a simple
+on/off fan gets a wider slider. Long compact names wrap while the state and
+percentage remain on their own line.
 
 | Optional setting | Value |
 |---|---|

@@ -194,8 +194,13 @@ def test_a_release_that_arrives_before_its_press_wins(
 
 def test_the_button_names_each_press_in_both_requests() -> None:
     page = (KIOSK.parent / "native" / "Intercom.qml").read_text(encoding="utf-8")
-    assert 'call("/talk?on=" + on + "&press=" + press)' in page
-    assert "ic.press = Date.now()" in page.split("onPressed:")[1].split("onReleased:")[0]
+    # The native navbar regression exercises the real start/stop requests
+    # and matching press IDs; both legacy and navbar inputs share these methods.
+    assert 'call("/talk?on=" + on + "&press=" + press, cb)' in page
+    assert 'press = Date.now() + "-" + Math.random()' in page
+    assert "onPressed: ic.beginPress()" in page
+    assert "onReleased: ic.endPress()" in page
+    assert "onPressAndHold: if (containsMouse) ic.beginPress()" in page
     service = (KIOSK / "ha-kiosk-intercom.py").read_text(encoding="utf-8")
     assert 'ic.talk(q.get("on") == "1", press=q.get("press", ""))' in service
 

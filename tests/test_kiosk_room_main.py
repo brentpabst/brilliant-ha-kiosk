@@ -75,6 +75,23 @@ def run():
             assert find(page,'roomLevelBar') is not None, 'primary dimmable light is missing'
             assert window.property('fixtureControlIds')=='light.fan_light,light.ceiling_fan,light.entry', 'uncategorized nonlighting switch exposed'
             assert window.property('fixtureControlLabels')=='Fan Light|Fan|Entry Light', 'Brilliant MQTT generic device prefix was not removed'
+        if variant=='weather' and i in (0, 2):
+            scroll=find(page,'roomScroll')
+            height=scroll.property('contentHeight')
+            previous=page.property('climateSummary')
+            QMetaObject.invokeMethod(window,'fixtureRegistryRefresh',Qt.DirectConnection)
+            QTest.qWait(50)
+            assert not page.property('commandsAllowed'), 'stale registry commands allowed'
+            if i==0:
+                assert 'REFRESHING' in find(page,'roomLightingTitle').property('text')
+                assert not find(page,'roomLevelBar').property('enabled'), 'stale lighting bar enabled'
+            else:
+                assert find(page,'roomRegistryStatus').property('visible'), 'stale indicator missing'
+            assert page.property('climateSummary')==previous, 'registry refresh blanked room data'
+            assert scroll.property('contentHeight')==height, 'registry refresh shifted layout'
+            QTest.qWait(500)
+            assert page.property('commandsAllowed'), 'registry refresh did not restore commands'
+            assert not find(page,'roomRegistryStatus').property('visible'), 'refresh indicator stuck'
         if capture:
             QMetaObject.invokeMethod(window,"fixtureCapture",Qt.DirectConnection,Q_ARG(QVariant,str(capture/('tab-'+str(i)+'.png'))))
             QTest.qWait(450)
@@ -149,6 +166,7 @@ def prepare_fixture(fixture: Path, theme: str, mode: str, variant: str) -> None:
     property string fixtureControlIds: roomContext.context.controls.map(function(c){return c.entity;}).join(",")
     property string fixtureControlLabels: roomContext.context.controls.map(function(c){return c.title;}).join("|")
     property string fixtureLocalDebug: JSON.stringify({configured:roomContext.settings.load,local:roomContext.localLoad,enabled:roomContext.settings.enabled,controls:roomContext.context.controls})
+    function fixtureRegistryRefresh() { Ha.roomRegistryUpdated(); Ha.roomRegistryUpdated(); }
     function fixtureOffline(confirmed) {
         Ha.connected=false; Ha.loaded=false;
         Panel.loadEntity="light.fan_light"; Panel.name="Fan Light"; Panel.dims=true;

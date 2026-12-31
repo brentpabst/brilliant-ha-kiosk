@@ -193,6 +193,15 @@ DISCOVERY_TOPICS = "/var/lib/ha-kiosk/mqtt-discovery-topics"
 _TOPIC = re.compile(r"[^\s#+\x00-\x1f\x7f]+/config")
 
 
+def load_supports_brightness(variables):
+    """An explicit Brilliant dimmable flag overrides the presence of intensity.
+
+    Older firmware omitted the flag on dimmers, so keep the intensity-only fallback.
+    Unknown flag values are not confirmation of dimming support.
+    """
+    return "intensity" in variables and variables.get("dimmable", "1") == "1"
+
+
 def level_max(variables):
     """The top of a wired load's `intensity` scale, from its {variable: value}. Loads that report
     `max_intensity_value` use that (1000). Older ones without it use 0-100; a level above 100 there

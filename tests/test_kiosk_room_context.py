@@ -97,6 +97,7 @@ Item {
     property int calls: 0
     property int watches: 0
     property bool denied: false
+    property bool moved: false
     property var _seen: ({})
     property var states: ({"light.room":{state:"on",attributes:{friendly_name:"Den Lamp"}},
                            "light.hall":{state:"on",attributes:{friendly_name:"Hall Entry"}}})
@@ -116,7 +117,7 @@ Item {
             "config/device_registry/list":[{id:"panel",area_id:"den"}],
             "config/floor_registry/list":[],
             "get_config":{unit_system:{temperature:"°F"}},
-            "config/entity_registry/list_for_display":{entities:[{ei:"light.room",di:"panel",pl:"mqtt"},
+            "config/entity_registry/list_for_display":{entities:[{ei:"light.room",ai:moved?"hall":"den",di:"panel",pl:"mqtt"},
                 {ei:"light.hall",ai:"hall",di:"panel",pl:"mqtt"}]}
         };
         Qt.callLater(function(){
@@ -152,6 +153,34 @@ Item {
             var c=context.context;
             check(c.ready && c.areaId==="den" && c.temperatureUnit==="°F","Registry projection failed");
             check(c.controls.length===2 && c.controls.some(function(x){return x.entity==="light.room";}) && c.controls.some(function(x){return x.entity==="light.hall";}),"Area precedence and explicit extra");
+            Ha.roomRegistryUpdated(); Ha.roomRegistryUpdated(); Ha.roomRegistryUpdated();
+            check(context.context===c && context.context.ready,"Registry burst cleared the visible layout");
+            check(context.registryRefreshing,"Registry burst did not inhibit commands");
+            burst.start();
+        }
+    }
+    Timer {
+        id:burst; interval:500
+        onTriggered:{
+            var c=context.context;
+            check(c.ready && !context.registryRefreshing && Ha.calls===10,"Registry burst did not coalesce to one refresh");
+            Ha.moved=true; Ha.roomRegistryUpdated();
+            check(context.context===c && context.registryRefreshing,"Membership change did not hold read-only projection");
+            moved.start();
+        }
+    }
+    Timer {
+        id:moved; interval:500
+        onTriggered:{
+            var c=context.context;
+            check(c.ready && !context.registryRefreshing && !c.controls.some(function(x){return x.entity==="light.room";}),"Moved member remained in room");
+            Ha.moved=false; Ha.roomRegistryUpdated(); restored.start();
+        }
+    }
+    Timer {
+        id:restored; interval:500
+        onTriggered:{
+            var c=context.context;
             var originalTitle=c.controls.filter(function(x){return x.entity==="light.room";})[0].title;
             context.localLoad={available:true,wired:true,entity:"light.room",name:"Wired Lamp",dims:true};
             Ha.connected=false; Ha.statesReady=false;
@@ -197,7 +226,7 @@ def done():
     assert obj.property('passed'), 'Qt lifecycle did not finish'
     assert not obj.property('failure'), obj.property('failure')
     app.exit(0)
-QTimer.singleShot(1100,done); sys.exit(app.exec_())
+QTimer.singleShot(2600,done); sys.exit(app.exec_())
 """
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", runner, str(fixture / "Test.qml")],

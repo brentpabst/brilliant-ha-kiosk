@@ -124,30 +124,38 @@ class LoadControl:
         return self._with_bus(get)
 
     def state(self, peripheral=LOAD):
-        """A load's state. An on/off load has no `intensity` variable (#31): it reads as 0 or 100 %."""
+        """A load's state. An on/off load reads as 0 or 100 %, even if it reports intensity."""
+        return self._state(peripheral)[0]
+
+    def _state(self, peripheral):
         v = self._with_bus(lambda b: b.peripheral(peripheral).variables)
         on = v["on"].value == "1"
-        has_level = "intensity" in v
-        top = common.level_max({k: v[k].value for k in ("intensity", "max_intensity_value") if k in v})
-        return {"on": on,
-                "brightness": round(100 * int(v["intensity"].value) / top) if has_level else 100 * on,
-                "dimmable": has_level and "dimmable" in v and v["dimmable"].value == "1",
-                "has_level": has_level, "max_level": top,
-                "power": int(v["power"].value) if "power" in v else None,
-                "name": (v["display_name"].value or "").strip() if "display_name" in v else ""}
+        levels = {k: v[k].value for k in ("intensity", "max_intensity_value", "dimmable") if k in v}
+        has_level = common.load_supports_brightness(levels)
+        top = common.level_max(levels) if has_level else 100
+        state = {"on": on,
+                 "brightness": round(100 * int(v["intensity"].value) / top) if has_level else 100 * on,
+                 "dimmable": has_level and "dimmable" in v and v["dimmable"].value == "1",
+                 "has_level": has_level, "max_level": top,
+                 "power": int(v["power"].value) if "power" in v else None,
+                 "name": (v["display_name"].value or "").strip() if "display_name" in v else ""}
+        return state, levels
 
     def apply(self, req, peripheral=LOAD):
-        cur = self.state(peripheral)
+        cur, levels = self._state(peripheral)
         values = {}
         if "toggle" in req:
             values["on"] = "0" if cur["on"] else "1"
         if "on" in req:
             values["on"] = "1" if req["on"] else "0"
         pct = None
-        if "brightness" in req:
-            pct = float(req["brightness"])
-        elif "step" in req:
-            pct = (cur["brightness"] if cur["on"] else 0) + float(req["step"])
+        # A reconfigured relay must not translate a stale dim command into a power action.
+        # Keep the older flag-less on/off API's brightness-to-switch behavior for compatibility.
+        if cur["has_level"] or "dimmable" not in levels:
+            if "brightness" in req:
+                pct = float(req["brightness"])
+            elif "step" in req:
+                pct = (cur["brightness"] if cur["on"] else 0) + float(req["step"])
         if pct is not None:
             if pct < 1:
                 values["on"] = "0"
