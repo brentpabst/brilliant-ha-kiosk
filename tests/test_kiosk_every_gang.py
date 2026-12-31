@@ -473,7 +473,6 @@ def test_mqtt_relay_change_between_fresh_read_and_apply(
     assert writes == [{"on": "1"}]
 
 
-
 def test_main_dimmer_grace_does_not_reintroduce_brightness(kiosk: Any) -> None:
     gangs = _gangs()
     gangs["gangbox_peripheral_0"] = dict(DIMMER)

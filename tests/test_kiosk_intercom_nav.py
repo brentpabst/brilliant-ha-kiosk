@@ -1,4 +1,5 @@
 """Exercise the actual room-first entry point, using a fake local intercom transport."""
+
 from __future__ import annotations
 
 import os
@@ -146,7 +147,7 @@ QTimer.singleShot(18000,lambda:app.exit(2))
 sys.exit(app.exec_())
 """
 
-MOCK = r'''
+MOCK = r"""
     property string fixtureCalls: ""
     property bool fixtureFailStop: false
     property bool fixturePeer: true
@@ -166,7 +167,7 @@ MOCK = r'''
         }
         if (cb) cb(true);
     }
-'''
+"""
 
 
 @pytest.mark.parametrize(
