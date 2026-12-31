@@ -172,13 +172,13 @@ MOCK = r'''
 @pytest.mark.parametrize(
     "theme,mode,scale,available",
     [
-        ("light","1","1.0","1"),
-        ("dark","1","1.0","1"),
-        ("light","1","1.2","1"),
-        ("light","1","1.25","1"),
-        ("dark","1","1.6","1"),
-        ("light","1","1.0","0"),
-        ("dark","0","1.0","1"),
+        ("light", "1", "1.0", "1"),
+        ("dark", "1", "1.0", "1"),
+        ("light", "1", "1.2", "1"),
+        ("light", "1", "1.25", "1"),
+        ("dark", "1", "1.6", "1"),
+        ("light", "1", "1.0", "0"),
+        ("dark", "0", "1.0", "1"),
     ],
 )
 def test_intercom_nav(tmp_path: Path, theme: str, mode: str, scale: str, available: str):
@@ -192,13 +192,24 @@ def test_intercom_nav(tmp_path: Path, theme: str, mode: str, scale: str, availab
     text = source.read_text(encoding="utf-8")
     start = text.index("    function call(path, cb)")
     end = text.index("    function talk(", start)
-    source.write_text(text[:start] + MOCK + text[end:],encoding="utf-8")
+    source.write_text(text[:start] + MOCK + text[end:], encoding="utf-8")
     capture_dir = os.getenv("INTERCOM_CAPTURE_DIR")
-    capture = str(Path(capture_dir)/f"{theme}-{scale}.png") if capture_dir and mode=="1" and available=="1" else ""
-    result = subprocess.run(
-        [sys.executable,"-c",RUNNER,str(fixture/"main.qml"),mode,scale,available,capture],
-        env={**os.environ,"QT_QPA_PLATFORM":"offscreen","QT_QUICK_BACKEND":"software","QML_XHR_ALLOW_FILE_READ":"1"},
-        capture_output=True,text=True,timeout=20,
+    capture = (
+        str(Path(capture_dir) / f"{theme}-{scale}.png")
+        if capture_dir and mode == "1" and available == "1"
+        else ""
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", RUNNER, str(fixture / "main.qml"), mode, scale, available, capture],
+        env={
+            **os.environ,
+            "QT_QPA_PLATFORM": "offscreen",
+            "QT_QUICK_BACKEND": "software",
+            "QML_XHR_ALLOW_FILE_READ": "1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=20,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Binding loop detected" not in result.stderr, result.stderr
