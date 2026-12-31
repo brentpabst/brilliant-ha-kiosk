@@ -389,6 +389,19 @@ active subscription; without one, use local add-ons such as Whisper or Speech-to
   This needs a wake-word engine in HA (for example the openWakeWord add-on, set as the pipeline's
   wake word), and it sends room audio over the LAN continuously.
 
+**Wake and command feedback.** Voice-enabled panels reserve a small status row above the
+navigation. A detected wake word (or explicit push-to-talk) shows Listening, then Thinking,
+then Responding. Continuous background wake streaming does not show Listening. The indicator
+clears on completion, muting/disconnection, errors and timeout; it never wakes a dark display.
+The local runtime snapshot contains only an expiring phase, not audio or transcript text.
+
+An optional short, low-volume wake acknowledgement tone is available with
+`VOICE_WAKE_CHIME=1` (default `0`). It is played asynchronously after a real wake detection,
+without entering the speaker's half-duplex queue or stopping the mic stream. Physical
+simultaneous playback/capture and acoustic feedback have not been verified on all panel
+hardware; enable the tone only on a test panel, and confirm a quickly spoken command still
+works and the tone does not cause a false wake. Visual feedback works without the tone.
+
 **Assist timer display.** With voice enabled, timers started for this panel's Wyoming
 device appear automatically under the clock/weather hero on the first native page (at the
 top of a page without a hero). The list is hidden when empty and shows names, countdowns and

@@ -172,8 +172,10 @@ def test_real_satellite_accepts_only_its_running_wyoming_socket(fixture, tmp_pat
         obj = voice.Satellite.__new__(voice.Satellite)
         obj.sock = None
         obj.running = False
+        obj.pipeline_id = 0
         obj.wake = "off"
         obj.assist_timers = projection
+        obj.feedback = Mock()
         obj._stop_stream = Mock()
         obj.lock = None
         return obj

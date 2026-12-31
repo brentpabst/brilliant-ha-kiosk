@@ -110,6 +110,7 @@ KNOWN_KEYS = frozenset(
         "VOICE_PORT",
         "VOICE_NAME",
         "VOICE_WAKE",
+        "VOICE_WAKE_CHIME",
         "VOICE_ALLOW",
         "VOICE_BIND",
         "VOICE_LISTEN_SECS",
