@@ -349,11 +349,13 @@ Window {
         Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.border }
         Row {
             anchors.fill: parent
+            readonly property int slotCount: Math.max(1, win.navPages.length + (intercomSlot.visible ? 1 : 0))
+            id: navRow
             Repeater {
                 model: win.navPages
                 Item {
                     objectName: "nativeNav" + index
-                    width: tabs.width / Math.max(1, win.navPages.length); height: tabs.height
+                    width: tabs.width / navRow.slotCount; height: tabs.height
                     readonly property bool sel: index === win.current
                     Rectangle {
                         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
@@ -365,11 +367,17 @@ Window {
                         Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 26; name: modelData.icon
                                color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                         Label { anchors.horizontalCenter: parent.horizontalCenter; size: 11; text: modelData.title; visible: win.tabLabels
-                                width: Math.min(implicitWidth, tabs.width / Math.max(1, win.navPages.length) - 4 * Theme.u)
+                                width: Math.min(implicitWidth, tabs.width / navRow.slotCount - 4 * Theme.u)
                                 color: parent.parent.sel ? Theme.navSelected : Theme.textDim }
                     }
                     MouseArea { anchors.fill: parent; onClicked: win.tapTab(index) }
                 }
+            }
+            Item {
+                id: intercomSlot
+                objectName: "intercomSlot"
+                visible: win.roomFirst && intercom.available
+                width: tabs.width / navRow.slotCount; height: tabs.height
             }
         }
     }
@@ -507,7 +515,17 @@ Window {
 
     // Hold-to-talk intercom (only with KIOSK_INTERCOM=1 + INTERCOM_MIC=1, see Intercom.qml).
     Intercom {
-        anchors { right: parent.right; bottom: tabs.top; margins: 10 * Theme.u }
+        id: intercom
+        objectName: "nativeIntercom"
+        navMode: win.roomFirst
+        tabLabels: win.tabLabels
+        parent: navMode ? intercomSlot : win.contentItem
+        pickerParent: win.contentItem
+        pickerBottomMargin: tabs.height
+        x: navMode ? 0 : parent.width - width - 10 * Theme.u
+        y: navMode ? 0 : tabs.y - height - 10 * Theme.u
+        width: navMode ? intercomSlot.width : 76 * Theme.u
+        height: navMode ? intercomSlot.height : 96 * Theme.u
         z: 60
         opacity: win.displayState === "awake" ? 1 : 0
         enabled: win.displayState === "awake"     // hidden button must not catch touches
