@@ -339,6 +339,7 @@ def test_a_retained_command_does_not_switch_lights_or_wake(
     tmp_path: Path,
 ) -> None:
     wake, control = Mock(), Mock()
+    control.variables.return_value = {"on": "0"}
     monkeypatch.setattr(mqtt_mod.common, "wake_screen", wake)
     link = _kiosk_mqtt(mqtt_mod, tmp_path, {})
     link.control = control
@@ -352,6 +353,7 @@ def test_a_retained_command_does_not_switch_lights_or_wake(
             link._on_message(None, None, _message(f"{base}/wake/press", "PRESS", retain))
             seen = n if retain else n + 1
             assert (control.apply.call_count, wake.call_count) == (2 * seen, seen)
+            assert control.variables.call_count == 2 * seen
     link._on_message(None, None, _message(f"{base}/screensaver/set", "ON", retain=True))
     assert mqtt_mod.read_env(mqtt_mod.OVERRIDES) == {"SCREENSAVER": "1"}  # a setting, not an act
 

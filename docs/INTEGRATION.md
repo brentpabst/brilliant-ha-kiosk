@@ -449,6 +449,12 @@ The `brilliant_kiosk` integration never claims these identifiers; its own device
 
 **Entities and topics** (`<key>` under `<base>/`; states are retained and published on change):
 
+For every switchable load, an explicit Brilliant `dimmable=0` means on/off only, even when
+the peripheral reports `intensity`. Only dimming-capable loads advertise and publish brightness.
+Older firmware without the `dimmable` flag still uses the presence of `intensity`. Discovery
+updates in place if capabilities change, keeping the entity's unique ID. Brightness-only MQTT
+commands to on/off loads are ignored; a command with an explicit ON/OFF state still switches.
+
 | Component / key | Owner | State topic | Command topic and payload |
 |---|---|---|---|
 | `light/load`, `light/load_N` (one per other gang with a switchable load; none for always-on) | panel | `load[_N]/state` JSON `{"state": "ON"/"OFF", "brightness": 0-100}` (no `brightness` for an on/off load) | `load[_N]/set` JSON `{"state": "ON"/"OFF"}` or `{"brightness": n}` |

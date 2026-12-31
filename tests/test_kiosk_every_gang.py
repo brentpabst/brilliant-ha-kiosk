@@ -136,7 +136,7 @@ def test_a_command_reaches_its_own_gang_only(kiosk: Any) -> None:
     _command(k, "load_7", {"state": "OFF"})  # no such gang
     assert k.control.applied == [
         ({"on": True}, "gangbox_peripheral_0"),
-        ({"brightness": 40}, "gangbox_peripheral_1"),
+        ({"on": True, "brightness": 40}, "gangbox_peripheral_1"),
     ]
 
 
@@ -177,6 +177,7 @@ def test_kiosk_mode_leaves_every_load_to_the_other_integration(kiosk: Any) -> No
     lights = _lights(k)
     assert set(lights) == {"load", "load_1", "load_2", "load_3"}
     assert not any(lights.values())
+    _command(k, "load", {"state": "ON"})
     _command(k, "load_1", {"state": "ON"})
     assert k.control.applied == []
 
@@ -324,3 +325,164 @@ def test_no_light_is_offered_before_the_load_was_read(kiosk: Any, load: dict[str
         light = _look(k).get("load")
         assert (light is not None) == ("on" in load)
         assert light is None or light.get("brightness", False) == ("intensity" in load)
+
+
+@pytest.mark.parametrize(
+    ("gang", "key"), [("gangbox_peripheral_0", "load"), ("gangbox_peripheral_1", "load_1")]
+)
+def test_explicit_relay_with_intensity_is_on_off(kiosk: Any, gang: str, key: str) -> None:
+    gangs = _gangs()
+    gangs[gang] = {**DIMMER, "dimmable": "0", "on": "1"}
+    k = kiosk(gangs)
+    k.publish_discovery()
+    k._poll()
+    config = _lights(k)[key]
+    assert config is not None
+    assert "brightness" not in config
+    assert "brightness_scale" not in config
+    assert _state(k, key) == {"state": "ON"}
+    _command(k, key, {"brightness": 40})
+    assert k.control.applied == []
+    _command(k, key, {"state": "OFF", "brightness": 40})
+    assert k.control.applied == [({"on": False}, gang)]
+
+
+@pytest.mark.parametrize(
+    ("gang", "key"), [("gangbox_peripheral_0", "load"), ("gangbox_peripheral_1", "load_1")]
+)
+def test_capability_change_updates_retained_discovery(kiosk: Any, gang: str, key: str) -> None:
+    gangs = _gangs()
+    gangs[gang] = dict(DIMMER)
+    k = kiosk(gangs)
+    k.publish_discovery()
+    config = _lights(k)[key]
+    assert config is not None and config["brightness"] is True
+    original_id = config["unique_id"]
+    k._poll()
+    gangs[gang]["dimmable"] = "0"
+    _command(k, key, {"brightness": 40})  # stale HA discovery must not allow a dim
+    assert k.control.applied == []
+    change = _look(k)[key]
+    assert change is not None and "brightness" not in change
+    assert change["unique_id"] == original_id
+    assert _state(k, key) == {"state": "OFF"}
+    assert any(
+        t == f"homeassistant/light/{NODE}/{key}/config" and p and retain
+        for t, p, retain in k.c.published
+    )
+    assert (f"{BASE}/{key}/state", '{"state": "OFF"}', True) in k.c.published
+    assert _look(k) == {}
+    gangs[gang]["dimmable"] = "1"
+    change = _look(k)[key]
+    assert change is not None and change["brightness"] is True
+    assert change["unique_id"] == original_id
+    assert _state(k, key) == {"state": "OFF", "brightness": 100}
+    assert _look(k) == {}
+
+
+def test_explicit_relay_never_writes_intensity_through_real_bridge(
+    load_bridge: Any,  # noqa: F811
+) -> None:
+    gangs = _gangs()
+    gangs["gangbox_peripheral_0"] = {**DIMMER, "dimmable": "0"}
+    bridge = load_bridge(gangs)
+    writes: list[dict[str, str]] = []
+    bridge.Bus.set = lambda _bus, _name, values: writes.append(values)
+    bridge.control.apply({"brightness": 40})
+    bridge.control.apply({"step": -10})
+    assert writes == []
+    bridge.control.apply({"on": True, "brightness": 40})
+    bridge.control.apply({"on": False, "step": 10})
+    assert writes == [{"on": "1"}, {"on": "0"}]
+
+
+@pytest.mark.parametrize(
+    ("variables", "dims"),
+    [
+        ({"intensity": "500"}, True),
+        ({"dimmable": "1"}, False),
+        ({"dimmable": "?", "intensity": "500"}, False),
+        ({"dimmable": "0", "intensity": "?"}, False),
+    ],
+    ids=["legacy-dimmer", "missing-level", "unrecognized-flag", "relay-unreadable-level"],
+)
+def test_mqtt_capabilities_match_legacy_and_explicit_flags(
+    kiosk: Any, variables: dict[str, str], dims: bool
+) -> None:
+    gangs = _gangs()
+    for n in (0, 1):
+        gangs[f"gangbox_peripheral_{n}"] = {"on": "1", **variables}
+    k = kiosk(gangs)
+    k.publish_discovery()
+    k._poll()
+    for key in ("load", "load_1"):
+        config = _lights(k)[key]
+        assert config is not None
+        assert ("brightness" in config) is dims
+        assert ("brightness" in _state(k, key)) is dims
+
+
+def test_mqtt_commands_reach_real_bridge_with_correct_capabilities(
+    kiosk: Any,
+    load_bridge: Any,  # noqa: F811
+) -> None:
+    gangs = _gangs()
+    gangs["gangbox_peripheral_0"] = {**DIMMER, "dimmable": "0"}
+    bridge = load_bridge(gangs)
+    writes: list[tuple[str, dict[str, str]]] = []
+    bridge.Bus.set = lambda _bus, name, values: writes.append((name, values))
+    k = kiosk(gangs)
+    k.control = bridge.control
+    k.publish_discovery()
+    _command(k, "load", {"brightness": 40})
+    _command(k, "load", {"state": "ON", "brightness": 40})
+    _command(k, "load_1", {"state": "ON", "brightness": 40})
+    gangs["gangbox_peripheral_1"]["dimmable"] = "0"
+    _command(k, "load_1", {"brightness": 40})
+    _command(k, "load_1", {"state": "OFF"})
+    assert writes == [
+        ("gangbox_peripheral_0", {"on": "1"}),
+        ("gangbox_peripheral_1", {"intensity": "400", "on": "1"}),
+        ("gangbox_peripheral_1", {"on": "0"}),
+    ]
+
+
+def test_mqtt_relay_change_between_fresh_read_and_apply(
+    kiosk: Any,
+    load_bridge: Any,  # noqa: F811
+) -> None:
+    gangs = _gangs()
+    gangs["gangbox_peripheral_0"] = dict(DIMMER)
+    bridge = load_bridge(gangs)
+    writes: list[dict[str, str]] = []
+    bridge.Bus.set = lambda _bus, _name, values: writes.append(values)
+    k = kiosk(gangs)
+    k.control = bridge.control
+    k.publish_discovery()
+    actual_apply = bridge.control.apply
+
+    def reconfigure(request: dict[str, Any]) -> None:
+        gangs["gangbox_peripheral_0"]["dimmable"] = "0"
+        actual_apply(request)
+
+    bridge.control.apply = reconfigure
+    _command(k, "load", {"brightness": 40})
+    assert writes == []
+    gangs["gangbox_peripheral_0"]["dimmable"] = "1"
+    _command(k, "load", {"state": "ON", "brightness": 40})
+    assert writes == [{"on": "1"}]
+
+
+
+def test_main_dimmer_grace_does_not_reintroduce_brightness(kiosk: Any) -> None:
+    gangs = _gangs()
+    gangs["gangbox_peripheral_0"] = dict(DIMMER)
+    k = kiosk(gangs)
+    k.publish_discovery()
+    assert _lights(k)["load"]["brightness"] is True
+    gangs["gangbox_peripheral_0"] = {"power": "43"}
+    assert _look(k) == {}  # a transient partial peripheral must not withdraw the light
+    gangs["gangbox_peripheral_0"] = {**DIMMER, "dimmable": "0"}
+    relay = _look(k)["load"]
+    assert relay is not None and "brightness" not in relay
+    assert _look(k) == {}
