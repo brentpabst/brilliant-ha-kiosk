@@ -153,8 +153,16 @@ def test_wake_chime_explicit_opt_in(satellite, monkeypatch, value, expected):
     monkeypatch.setattr(voice, "Speaker", Mock())
     monkeypatch.setattr(voice, "VoiceFeedback", Mock())
     monkeypatch.setattr(voice, "assist_timers", Mock())
-    monkeypatch.setattr(voice.threading, "Thread", Mock())
+    # Inject the simulated worker into this loaded module, not the global
+    # threading module. HA's pytest cleanup needs real executor threads.
+    thread_factory = Mock()
+    monkeypatch.setattr(
+        voice,
+        "threading",
+        types.SimpleNamespace(Event=threading.Event, Lock=threading.Lock, Thread=thread_factory),
+    )
     assert voice.Satellite().wake_chime is expected
+    thread_factory.return_value.start.assert_called_once_with()
 
 
 def test_send_failure_clears_feedback(satellite):
