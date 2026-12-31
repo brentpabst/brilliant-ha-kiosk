@@ -270,6 +270,12 @@ data:
   restart: true
 ```
 
+For the [room-first native layout](MANUAL.md#shared-room-first-native-layout-opt-in), use
+this action's **Values** field with `ROOM_EXCLUDE_ENTITIES: light.task_lamp,fan.ceiling`
+and **Restart kiosk** enabled. This hides exact control IDs from the selected panel's
+Room and Lighting screens only, including any listed in `ROOM_EXTRA_ENTITIES`.
+Remove the key or set it to an empty string and restart to restore discovery.
+
 ### `brilliant_kiosk.get_env`: read settings (response)
 
 Returns `{"env": {...}}`: the effective settings (`kiosk.env` with runtime overrides applied,

@@ -55,6 +55,7 @@ function settings(env,topics) {
         enabled:/^(1|on|true|yes)$/i.test(e.ROOM_UI || ""), area:e.ROOM_AREA || "", floor:e.ROOM_FLOOR || "",
         device:e.ROOM_PANEL_DEVICE || "", mqttDevice:e.MQTT_DEVICE_ID || "", node:panelNode(topics), load:e.LOAD_ENTITY || "",
         extra:list(e.ROOM_EXTRA_ENTITIES).filter(function(id){return validId(id,CONTROL_DOMAINS);}),
+        exclude:list(e.ROOM_EXCLUDE_ENTITIES).filter(function(id){return validId(id,CONTROL_DOMAINS);}),
         primary:e.ROOM_PRIMARY_CLIMATE || "", floorClimate:pairs(e.ROOM_FLOOR_CLIMATE,null,["climate"]),
         localClimate:e.ROOM_LOCAL_CLIMATE || "", roomActivity:e.ROOM_ACTIVITY || "", roomTemperature:e.ROOM_TEMPERATURE || "",
         ventList:list(e.ROOM_VENTS).filter(function(v){return validId(v,["cover","sensor","number"]);}),
@@ -111,7 +112,8 @@ function empty(cfg,status) {
 function withLocalLoad(cfg, model, local, known) {
     if(!cfg.enabled || !local || local.available!==true || local.wired!==true ||
        !validId(cfg.load,CONTROL_DOMAINS) || local.entity!==cfg.load) return model;
-    if(model.controls.some(function(c){return c.entity===cfg.load;})) return model;
+    // Excluding the confirmed load hides its native tile, not the independent physical bridge.
+    if(cfg.exclude.indexOf(cfg.load)>=0 || model.controls.some(function(c){return c.entity===cfg.load;})) return model;
     var d=domainOf(cfg.load),name=typeof local.name==="string"&&local.name.trim()?local.name.trim():"Local Load";
     var symbol=d==="fan" || (local.dims===false && /\b(ceiling fan|fan)\b/.test(words(name)) && !/\blight\b/.test(words(name)))?"ceiling-fan":d==="light"?"lightbulb-outline":"power";
     var entry=known&&known.entity===cfg.load?{entity:cfg.load,title:known.title,domain:d,icon:known.icon,dimmable:known.dimmable,speedCapable:known.speedCapable}:
@@ -281,7 +283,8 @@ function build(cfg,raw,st,legacy,status) {
         return true;
     }).forEach(function(e){ids.push(e.entity);});
     cfg.extra.forEach(function(id){if(usable(st,id,CONTROL_DOMAINS) && ids.indexOf(id)<0 && airIds.indexOf(id)<0)ids.push(id);});
-    result.controls=ids.map(function(id){return describe(id,byEnt[id]);}).sort(function(a,b){
+    // Exclusion wins over discovery and explicit extras, without changing any HA registry metadata.
+    result.controls=ids.filter(function(id){return cfg.exclude.indexOf(id)<0;}).map(function(id){return describe(id,byEnt[id]);}).sort(function(a,b){
         function rank(v) {
             if(!v.local) return v.domain==="light" && v.icon!=="ceiling-fan" ? 10 : v.icon==="ceiling-fan" ? 11 : 12;
             if(v.icon==="ceiling-fan-light") return 0;

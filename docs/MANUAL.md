@@ -937,8 +937,13 @@ configuration entities are not automatically offered as lighting controls. Only 
 lights and ordinary fans are automatically discovered. Generic `switch` entities
 (including privacy, motion/detection, HVAC and speaker settings) are never
 automatically added; explicitly list intended switches in `ROOM_EXTRA_ENTITIES`.
-Verified physical `LOAD_ENTITY` support remains independent. Registry user-renamed
-entity titles are preserved; recognized Brilliant MQTT-generated panel prefixes
+Exclusions override discovery and `ROOM_EXTRA_ENTITIES`; they also hide the native
+tile for an explicitly excluded, verified physical `LOAD_ENTITY`, including offline.
+The physical load, its hardware controls and safety behavior are unchanged. Exclusion
+is not a permission boundary: it does not change entity availability, groups, HA
+registry visibility, area assignments, special Climate/air-quality controls, or
+legacy dashboards. The setup tool rejects malformed IDs, unsupported domains and
+wildcards. Registry user-renamed entity titles are preserved; recognized Brilliant MQTT-generated panel prefixes
 are omitted from the compact room labels. If a default control label would be
 only a number, the panel uses a meaningful registry label or entity ID instead;
 it preserves intentionally renamed entities. Compact peer controls share a row
@@ -949,6 +954,7 @@ percentage remain on their own line.
 | Optional setting | Value |
 |---|---|
 | `ROOM_EXTRA_ENTITIES` | Comma-separated light, fan or switch entity IDs, e.g. a hall light outside the room. |
+| `ROOM_EXCLUDE_ENTITIES` | Comma-separated light, fan or switch entity IDs to omit from this panel's Room and Lighting controls; empty or unset means no exclusions. |
 | `ROOM_FLOOR` | Exact floor ID/name when the area does not already have a floor. |
 | `ROOM_FLOOR_CLIMATE` | Floor-to-primary-thermostat pairs, e.g. `first_floor=climate.main,second_floor=climate.upstairs`; use the same mapping on multiple panels. |
 | `ROOM_PRIMARY_CLIMATE` | A panel-specific authoritative climate entity; overrides the floor mapping. |

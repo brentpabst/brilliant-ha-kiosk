@@ -59,6 +59,7 @@ KNOWN_KEYS = frozenset(
         "ROOM_FLOOR",
         "ROOM_PANEL_DEVICE",
         "ROOM_EXTRA_ENTITIES",
+        "ROOM_EXCLUDE_ENTITIES",
         "ROOM_PRIMARY_CLIMATE",
         "ROOM_FLOOR_CLIMATE",
         "ROOM_LOCAL_CLIMATE",
