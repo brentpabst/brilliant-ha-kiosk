@@ -316,3 +316,13 @@ def test_known_keys_equal_the_setup_tools_keys():
     assert keys is not None
     assert keys == KNOWN_KEYS
     assert "WEATHER_FX" in KNOWN_KEYS
+
+
+def test_wake_chime_can_be_set_and_safely_deleted():
+    assert validate_setting_key("VOICE_WAKE_CHIME") == "VOICE_WAKE_CHIME"
+    configured = EnvFile.parse("VOICE_WAKE=ha\n").set("VOICE_WAKE_CHIME", "1")
+    assert configured.values()["VOICE_WAKE_CHIME"] == "1"
+    env = EnvFile.parse(configured.serialize() + "VOICE_WAKE_CHIME=0\n")
+    removed = env.delete("VOICE_WAKE_CHIME")
+    assert "VOICE_WAKE_CHIME" not in removed.values()
+    assert removed.serialize() == "VOICE_WAKE=ha\n"

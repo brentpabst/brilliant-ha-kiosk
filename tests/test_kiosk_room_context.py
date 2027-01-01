@@ -23,6 +23,8 @@ PARSE_ENV = runpy.run_path(str(ROOT / "kiosk" / "ha-kiosk-setup"))["parse_env"]
         "ROOM_PANEL_DEVICE=abc123",
         "ROOM_FLOOR=second_floor",
         "ROOM_EXTRA_ENTITIES=light.hall,fan.ceiling",
+        "ROOM_EXCLUDE_ENTITIES=",
+        "ROOM_EXCLUDE_ENTITIES=light.hall, fan.ceiling, switch.task",
         "ROOM_PRIMARY_CLIMATE=climate.main",
         "ROOM_FLOOR_CLIMATE=upper=climate.main,lower=climate.basement",
         "ROOM_LOCAL_CLIMATE=climate.room",
@@ -48,6 +50,10 @@ def test_room_config_valid(setting: str) -> None:
         "ROOM_PANEL_DEVICE=https://example.test",
         "ROOM_EXTRA_ENTITIES=lock.door",
         "ROOM_EXTRA_ENTITIES=light.one,",
+        "ROOM_EXCLUDE_ENTITIES=lock.door",
+        "ROOM_EXCLUDE_ENTITIES=light.one,",
+        "ROOM_EXCLUDE_ENTITIES=light.one,not_an_entity",
+        "ROOM_EXCLUDE_ENTITIES=light.*",
         "ROOM_PRIMARY_CLIMATE=sensor.not_climate",
         "ROOM_FLOOR_CLIMATE=upper=sensor.not_climate",
         "ROOM_FLOOR_CLIMATE=upper=climate.a,upper=climate.b",
@@ -206,6 +212,28 @@ Item {
             var c=context.context;
             check(c.ready && c.registryStatus==="limited","Registry denial did not settle");
             check(c.controls.length===2 && c.controls.some(function(x){return x.entity==="light.hall";}) && c.controls.some(function(x){return x.entity==="light.room";}),"Registry denial widened scope beyond explicit or locally confirmed output");
+            Ha.denied=false;
+            context.env += "\\nROOM_EXCLUDE_ENTITIES=light.room,light.hall";
+            excluded.start();
+        }
+    }
+    Timer {
+        id:excluded; interval:150
+        onTriggered:{
+            check(context.context.ready && context.context.controls.length===0,"Exclusion did not win over discovery, extra or verified local load");
+            Ha.roomRegistryUpdated();
+            excludedRefresh.start();
+        }
+    }
+    Timer {
+        id:excludedRefresh; interval:500
+        onTriggered:{
+            check(context.context.ready && context.context.controls.length===0,"Registry refresh restored an excluded control");
+            Ha.connected=false; Ha.statesReady=false;
+            check(!context.context.ready && context.context.controls.length===0,"Offline fallback restored an excluded control");
+            check(context.localLoad.available && context.localLoad.wired,"Exclusion mutated local bridge confirmation");
+            context.env="ROOM_UI=1\\nROOM_AREA=den\\nLOAD_ENTITY=light.room";
+            check(context.context.controls.length===1 && context.context.controls[0].entity==="light.room","Removing exclusion did not recover verified local control");
             context.env="ROOM_UI=0";
             check(!context.context.enabled && context.context.controls.length===0,"Opt-out did not clear controls");
             passed=true;
@@ -226,7 +254,7 @@ def done():
     assert obj.property('passed'), 'Qt lifecycle did not finish'
     assert not obj.property('failure'), obj.property('failure')
     app.exit(0)
-QTimer.singleShot(2600,done); sys.exit(app.exec_())
+QTimer.singleShot(3500,done); sys.exit(app.exec_())
 """
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", runner, str(fixture / "Test.qml")],

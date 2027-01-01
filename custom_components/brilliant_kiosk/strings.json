@@ -471,7 +471,7 @@
         },
         "values": {
           "name": "Values",
-          "description": "Settings to set (KEY: value). Quotes, backslash, $ and a backtick are not allowed in values."
+          "description": "Settings to set (KEY: value). Use ROOM_EXCLUDE_ENTITIES with comma-separated light, fan or switch entity IDs to hide room controls on this panel only. Quotes, backslash, $ and a backtick are not allowed in values."
         },
         "delete": {
           "name": "Delete",

@@ -45,6 +45,24 @@ GLOBAL = {
 }
 
 
+# Brilliant's LCD is not a calibrated desktop display. Preserve these deliberately
+# tuned native roles from the bundled profile when refreshing upstream web colors.
+# The profile JSON remains the single source of truth for the panel-specific values.
+PANEL_TUNED = {
+    "light": {
+        "bg", "cardPressed", "border", "track", "textDim", "textFaint",
+        "amber", "amberSoft", "onTint", "blue", "blueSoft", "info", "orange",
+        "green", "red", "nav", "navSelected", "redSoft", "greenSoft", "orangeSoft",
+    },
+    "dark": {
+        "cardPressed", "text", "textDim", "textFaint", "amber", "amberSoft",
+        "onTint", "blue", "blueSoft", "info", "orange", "green", "red",
+        "navSelected", "heroText", "heroMuted", "weatherIcon", "redSoft",
+        "greenSoft", "orangeSoft",
+    },
+}
+
+
 def update(source: Path, target: Path) -> None:
     text = source.read_text(encoding="utf-8")
     profile = json.loads(target.read_text(encoding="utf-8"))
@@ -57,13 +75,18 @@ def update(source: Path, target: Path) -> None:
         colors = dict(re.findall(r'^      ([\w-]+): "(#[0-9a-fA-F]{6})"$', block, re.M))
         palette = profile["palette"][mode]
         for role, key in ROLES.items():
-            palette[role] = colors[key]
+            value = colors[key]
+            if role not in PANEL_TUNED[mode]:
+                palette[role] = value
         for role, key in OPTIONAL_ROLES.items():
-            if key in colors:
+            if key in colors and role not in PANEL_TUNED[mode]:
                 palette[role] = colors[key]
         for role, key in GLOBAL.items():
-            palette[role] = common[key]
-        palette["weatherIcon"] = "#F5C77A"  # warm icon on both branded navy hero modes
+            value = common[key]
+            if role not in PANEL_TUNED[mode]:
+                palette[role] = value
+        if "weatherIcon" not in PANEL_TUNED[mode]:
+            palette["weatherIcon"] = "#F5C77A"  # warm icon on the branded navy hero
     target.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
 
 

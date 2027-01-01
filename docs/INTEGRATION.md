@@ -1278,5 +1278,10 @@ assign the panel's HA device to its area (or use `ROOM_AREA`); use the existing
 and weather source overrides described in the manual. The setup tool validates
 these settings before the service writes them. Automatic room discovery excludes
 generic switches; opt in only intended switches using `ROOM_EXTRA_ENTITIES`,
-or the independently verified local `LOAD_ENTITY`. No registry writes or HA helpers
-are needed.
+or the independently verified local `LOAD_ENTITY`. Use the per-panel `Set settings`
+action (`brilliant_kiosk.set_env`) with `ROOM_EXCLUDE_ENTITIES: light.task_lamp,fan.ceiling`
+in Values to exclude exact Room and Lighting control IDs, even if also listed in
+`ROOM_EXTRA_ENTITIES`. An explicitly excluded local load's native tile is hidden
+without changing its hardware behavior. Remove the key or set it to an empty
+string to restore discovery. Set `restart: true` to apply the changes.
+No registry writes or HA helpers are needed.

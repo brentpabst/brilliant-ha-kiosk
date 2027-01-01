@@ -389,6 +389,19 @@ active subscription; without one, use local add-ons such as Whisper or Speech-to
   This needs a wake-word engine in HA (for example the openWakeWord add-on, set as the pipeline's
   wake word), and it sends room audio over the LAN continuously.
 
+**Wake and command feedback.** Voice-enabled panels reserve a small status row above the
+navigation. A detected wake word (or explicit push-to-talk) shows Listening, then Thinking,
+then Responding. Continuous background wake streaming does not show Listening. The indicator
+clears on completion, muting/disconnection, errors and timeout; it never wakes a dark display.
+The local runtime snapshot contains only an expiring phase, not audio or transcript text.
+
+An optional short, low-volume wake acknowledgement tone is available with
+`VOICE_WAKE_CHIME=1` (default `0`). It is played asynchronously after a real wake detection,
+without entering the speaker's half-duplex queue or stopping the mic stream. Physical
+simultaneous playback/capture and acoustic feedback have not been verified on all panel
+hardware; enable the tone only on a test panel, and confirm a quickly spoken command still
+works and the tone does not cause a false wake. Visual feedback works without the tone.
+
 **Assist timer display.** With voice enabled, timers started for this panel's Wyoming
 device appear automatically under the clock/weather hero on the first native page (at the
 top of a page without a hero). The list is hidden when empty and shows names, countdowns and
@@ -937,8 +950,13 @@ configuration entities are not automatically offered as lighting controls. Only 
 lights and ordinary fans are automatically discovered. Generic `switch` entities
 (including privacy, motion/detection, HVAC and speaker settings) are never
 automatically added; explicitly list intended switches in `ROOM_EXTRA_ENTITIES`.
-Verified physical `LOAD_ENTITY` support remains independent. Registry user-renamed
-entity titles are preserved; recognized Brilliant MQTT-generated panel prefixes
+Exclusions override discovery and `ROOM_EXTRA_ENTITIES`; they also hide the native
+tile for an explicitly excluded, verified physical `LOAD_ENTITY`, including offline.
+The physical load, its hardware controls and safety behavior are unchanged. Exclusion
+is not a permission boundary: it does not change entity availability, groups, HA
+registry visibility, area assignments, special Climate/air-quality controls, or
+legacy dashboards. The setup tool rejects malformed IDs, unsupported domains and
+wildcards. Registry user-renamed entity titles are preserved; recognized Brilliant MQTT-generated panel prefixes
 are omitted from the compact room labels. If a default control label would be
 only a number, the panel uses a meaningful registry label or entity ID instead;
 it preserves intentionally renamed entities. Compact peer controls share a row
@@ -949,6 +967,7 @@ percentage remain on their own line.
 | Optional setting | Value |
 |---|---|
 | `ROOM_EXTRA_ENTITIES` | Comma-separated light, fan or switch entity IDs, e.g. a hall light outside the room. |
+| `ROOM_EXCLUDE_ENTITIES` | Comma-separated light, fan or switch entity IDs to omit from this panel's Room and Lighting controls; empty or unset means no exclusions. |
 | `ROOM_FLOOR` | Exact floor ID/name when the area does not already have a floor. |
 | `ROOM_FLOOR_CLIMATE` | Floor-to-primary-thermostat pairs, e.g. `first_floor=climate.main,second_floor=climate.upstairs`; use the same mapping on multiple panels. |
 | `ROOM_PRIMARY_CLIMATE` | A panel-specific authoritative climate entity; overrides the floor mapping. |

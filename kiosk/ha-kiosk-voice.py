@@ -26,12 +26,15 @@ Nothing is recorded to disk: mic audio only goes to Home Assistant over the sock
 """
 import importlib.util
 import json
+import math
 import os
 import queue
 import re
 import socket
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -163,6 +166,71 @@ def read_event(f):
     return header.get("type"), data, payload
 
 
+# A private, expiring UI projection. Never expose a transcript, wake name or audio.
+class VoiceFeedback:
+    def __init__(self, path="/run/ha-kiosk-voice/voice-feedback.json", clock=time.monotonic, wall=time.time):
+        self.path = path
+        self.clock = clock
+        self.wall = wall
+        self.lock = threading.Lock()
+        self.state = ""
+        self.until = 0
+        self.clear()
+
+    def _clear(self):
+        self.state = ""
+        self.until = 0
+        try:
+            os.unlink(self.path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            log(f"voice feedback: {e}")
+
+    def clear(self):
+        with self.lock:
+            self._clear()
+
+    def _write(self, state, seconds):
+        # Bound stale indications even on process crash or a failed connection.
+        seconds = min(60, max(1, seconds))
+        self.state = state
+        self.until = self.clock() + seconds
+        now = round(self.wall() * 1000)
+        path = None
+        try:
+            fd, path = tempfile.mkstemp(prefix=".voice-feedback-", dir=os.path.dirname(self.path))
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"version": 1, "state": state, "observed_ms": now,
+                           "expires_ms": now + round(seconds * 1000)}, f)
+            os.replace(path, self.path)
+        except OSError as e:
+            log(f"voice feedback: {e}")
+        finally:
+            if path and os.path.exists(path):
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+
+    def start(self, seconds):
+        with self.lock:
+            self._write("listening", seconds)
+
+    def advance(self, state, seconds):
+        with self.lock:
+            if not self.state or self.clock() >= self.until:
+                self._clear()
+                return
+            # Duplicate or out-of-order events must not extend an expired
+            # command or send it back to an earlier lifecycle stage.
+            if self.state == state or self.state == "responding":
+                return
+            if state == "thinking" and self.state != "listening":
+                return
+            self._write(state, seconds)
+
+
 # ---------------------------------------------------------------- speaker
 class Speaker:
     """Plays PCM or any URL ffmpeg can decode, one thing at a time, on the shared ALSA device."""
@@ -178,6 +246,30 @@ class Speaker:
 
     def play_pcm(self, fmt, chunks, done=None):
         self.q.put(("pcm", (fmt, chunks), done))
+
+    def acknowledge(self, active):
+        """Optional low-volume 64 ms tone, never queue it as half-duplex speech."""
+        def play():
+            if self.busy.is_set() or not active():
+                return
+            out = None
+            try:
+                # One ALSA period with tapered ends. No media download or audio files.
+                samples = (
+                    int(650 * min(1, i / 80, (CHUNK - 1 - i) / 80)
+                        * math.sin(2 * math.pi * 880 * i / RATE))
+                    for i in range(CHUNK)
+                )
+                out = self._open(RATE, CHANNELS)
+                if active() and not self.busy.is_set():
+                    out.write(struct.pack("<%dh" % CHUNK, *samples))
+            except Exception as e:
+                log(f"wake acknowledgement: {e}")
+            finally:
+                if out is not None:
+                    out.close()
+
+        threading.Thread(target=play, daemon=True).start()
 
     def _open(self, rate, channels):
         return alsaaudio.PCM(alsaaudio.PCM_PLAYBACK, device=ENV.get("VOICE_SPEAKER", "dmix_filtered"),
@@ -255,10 +347,13 @@ class Satellite:
         self.streaming = threading.Event()     # mic -> HA
         self.stream_until = 0.0
         self.tts = None                        # (fmt, [chunks]) while HA sends TTS audio
+        self.pipeline_id = 0
         self.state_cb = lambda s: None
         self.state = "idle"
         self.speaker = Speaker(self.set_state)
         self.assist_timers = assist_timers()
+        self.feedback = VoiceFeedback()
+        self.wake_chime = ENV.get("VOICE_WAKE_CHIME", "0") == "1"
         threading.Thread(target=self._mic_loop, daemon=True).start()
 
     def set_state(self, s):
@@ -298,10 +393,15 @@ class Satellite:
                                          "restart_on_end": False,
                                          "snd_format": {"rate": RATE, "width": WIDTH, "channels": CHANNELS}})
         if ok:
+            self.pipeline_id += 1
             log(f"pipeline started at {start_stage}")
             self.stream_until = (time.time() + PTT_SECS) if start_stage != "wake" else 0
             self.streaming.set()
             self.set_state("listening")
+            if start_stage != "wake":
+                self.feedback.start(PTT_SECS)
+        else:
+            self.feedback.clear()
         return ok
 
     def talk(self):
@@ -314,6 +414,8 @@ class Satellite:
 
     def _resume(self):
         """After a pipeline: back to idle, or (wake word on HA) back to streaming for the next one."""
+        self.pipeline_id += 1
+        self.feedback.clear()
         self._stop_stream("idle")
         self.set_state("idle")
         if self.wake == "ha" and self.running:
@@ -329,7 +431,8 @@ class Satellite:
                                     rate=RATE, channels=CHANNELS, format=alsaaudio.PCM_FORMAT_S16_LE,
                                     periodsize=CHUNK)
                 fmt = {"rate": RATE, "width": WIDTH, "channels": CHANNELS}
-                self._send("audio-start", {**fmt, "timestamp": 0})
+                if not self._send("audio-start", {**fmt, "timestamp": 0}):
+                    self.feedback.clear()
                 t0 = time.monotonic()
                 while self.streaming.is_set() and not self.speaker.busy.is_set():
                     n, buf = pcm.read()
@@ -337,13 +440,18 @@ class Satellite:
                         continue
                     ts = int((time.monotonic() - t0) * 1000)
                     if not self._send("audio-chunk", {**fmt, "timestamp": ts}, buf):
+                        self.feedback.clear()
                         break
                     if self.stream_until and time.time() > self.stream_until:
                         log("listen timeout")
+                        self.feedback.clear()
                         self._stop_stream()
+                if self.streaming.is_set() and self.speaker.busy.is_set():
+                    self.feedback.clear()  # an announcement interrupted capture
                 self._send("audio-stop", {"timestamp": int((time.monotonic() - t0) * 1000)})
             except Exception as e:
                 log(f"mic: {e}")
+                self.feedback.clear()
                 self.streaming.clear()
                 time.sleep(2)
             finally:
@@ -365,6 +473,9 @@ class Satellite:
             send_event(conn, "pong", {"text": data.get("text")}, lock=self.lock)
             return
         if etype == "run-satellite":
+            self.pipeline_id += 1
+            self.tts = None
+            self.feedback.clear()
             self.sock = conn
             self.running = True
             self.assist_timers.connect(conn)
@@ -379,23 +490,39 @@ class Satellite:
         elif etype == "pause-satellite":
             self.assist_timers.disconnect(conn)
             self.running = False
+            self.pipeline_id += 1
+            self.tts = None
+            self.feedback.clear()
             self._stop_stream("idle")
         elif etype == "detection":
-            log(f"wake word: {data.get('name')}")
-            self.stream_until = time.time() + PTT_SECS
+            # A continuously streamed wake pipeline is idle until a real detection.
+            # Ignore duplicate, paused, unrelated or already-active pipeline events.
+            if self.running and self.wake == "ha" and self.streaming.is_set() and not self.stream_until:
+                log(f"wake word: {data.get('name')}")
+                self.stream_until = time.time() + PTT_SECS
+                deadline = self.stream_until
+                self.feedback.start(PTT_SECS)
+                if self.wake_chime:
+                    self.speaker.acknowledge(lambda: self.sock is conn and self.running
+                                             and self.stream_until == deadline
+                                             and self.streaming.is_set())
         elif etype == "voice-stopped":
             self._stop_stream()
+            self.feedback.advance("thinking", 30)
         elif etype == "transcript":
             log(f"transcript: {data.get('text')!r}")
             self._stop_stream()
+            self.feedback.advance("thinking", 30)
         elif etype == "synthesize":
             log(f"response: {data.get('text')!r}")
         elif etype == "audio-start":
             self._stop_stream()
+            self.feedback.advance("thinking", 30)
             self.tts = ((int(data.get("rate", RATE)), int(data.get("channels", 1))), [])
             if int(data.get("width", 2)) != 2:
                 log("unsupported TTS sample width")
                 self.tts = None
+                self.feedback.clear()
         elif etype == "audio-chunk":
             if self.tts is not None:
                 self.tts[1].append(payload)
@@ -405,14 +532,18 @@ class Satellite:
                 self.tts = None
                 if DEBUG:
                     log(f"TTS audio: {len(chunks)} chunks, {sum(map(len, chunks))} B at {fmt}")
-                self.speaker.play_pcm(fmt, chunks, done=self._played)
+                self.feedback.advance("responding", 60)
+                pipeline = self.pipeline_id
+                self.speaker.play_pcm(fmt, chunks, done=lambda: self._played(conn, pipeline))
         elif etype == "error":
             log(f"pipeline error: {data.get('text')} ({data.get('code')})")
             self._resume()
         elif etype in ("run-pipeline", "transcribe", "voice-started"):
             pass
 
-    def _played(self):
+    def _played(self, conn=None, pipeline=None):
+        if conn is not None and (self.sock is not conn or not self.running or pipeline != self.pipeline_id):
+            return
         self._send("played")
         self._resume()
 
@@ -447,6 +578,7 @@ class Satellite:
             if self.sock is conn:
                 self.sock = None
                 self.running = False
+                self.feedback.clear()
                 self._stop_stream("idle")
                 log(f"Home Assistant disconnected ({addr[0]})")
             try:

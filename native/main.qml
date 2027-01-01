@@ -7,6 +7,7 @@ import QtQuick.Window 2.15
 import "."
 import "LovelaceLayout.js" as LovelaceLayout
 import "AssistTimers.js" as AssistTimersModel
+import "VoiceFeedback.js" as VoiceFeedback
 import "WeatherEffects.js" as RoomWeatherEffects
 
 Window {
@@ -46,6 +47,16 @@ Window {
     // The local Wyoming voice daemon is the only timer source. No dashboard or HA registry changes.
     property var assistTimers: []
     property bool localVoice: false
+    property string voicePhase: ""
+    // Voice-enabled panels reserve a stable status row; changing lifecycle
+    // phases never shifts the content, shows a floating overlay or wakes the screen.
+    Timer {
+        interval: 200; repeat: true; triggeredOnStart: true
+        running: win.localVoice && win.displayState !== "asleep" && win.displayState !== "photos"
+        onRunningChanged: if (!running) win.voicePhase = ""
+        onTriggered: win.voicePhase = VoiceFeedback.phase(
+            Ha.readFile("/run/ha-kiosk-voice/voice-feedback.json"), Date.now())
+    }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true
         running: win.localVoice && win.current === 0 &&
@@ -196,7 +207,7 @@ Window {
     // (large cacheBuffer), so switching is instant. Vertical drags still scroll the page.
     ListView {
         id: pages
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: tabs.top }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: voiceStatus.top }
         orientation: ListView.Horizontal
         snapMode: ListView.SnapOneItem
         highlightRangeMode: ListView.StrictlyEnforceRange
@@ -272,7 +283,7 @@ Window {
             if (Theme.clockWeight !== cw) Theme.clockWeight = cw;
         } }
     Rectangle {
-        anchors { bottom: tabs.top; horizontalCenter: parent.horizontalCenter; bottomMargin: 10 * Theme.u }
+        anchors { bottom: voiceStatus.top; horizontalCenter: parent.horizontalCenter; bottomMargin: 10 * Theme.u }
         z: 70
         visible: !Ha.connected && win.displayState !== "asleep" && win.displayState !== "photos"
         height: 34 * Theme.u; width: bannerText.width + 28 * Theme.u; radius: height / 2
@@ -296,7 +307,7 @@ Window {
     Rectangle {
         id: failToast
         property string msg: ""
-        anchors { bottom: tabs.top; horizontalCenter: parent.horizontalCenter; bottomMargin: 54 * Theme.u }
+        anchors { bottom: voiceStatus.top; horizontalCenter: parent.horizontalCenter; bottomMargin: 54 * Theme.u }
         z: 70
         visible: msg !== ""
         width: Math.min(win.width - 32 * Theme.u, failText.implicitWidth + 32 * Theme.u)
@@ -340,6 +351,33 @@ Window {
         toTop.restart();
     }
     NumberAnimation { id: toTop; property: "contentY"; to: 0; duration: 250; easing.type: Easing.OutCubic }
+    // Separate non-interactive status slot above the persistent bottom navigation.
+    Rectangle {
+        id: voiceStatus
+        objectName: "voiceStatus"
+        anchors { left: parent.left; right: parent.right; bottom: tabs.top }
+        height: win.localVoice ? 26 * Theme.u + Theme.grow(12) : 0
+        visible: height > 0
+        color: win.voicePhase === "" ? Theme.bg : Theme.nav
+        Row {
+            anchors.centerIn: parent; spacing: 5 * Theme.u
+            visible: win.voicePhase !== ""
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter; size: 15
+                color: Theme.navSelected
+                name: win.voicePhase === "listening" ? "microphone" :
+                      win.voicePhase === "thinking" ? "dots-horizontal" : "volume-high"
+            }
+            Label {
+                objectName: "voiceStatusLabel"
+                anchors.verticalCenter: parent.verticalCenter; size: 12
+                color: Theme.navSelected
+                text: win.voicePhase === "listening" ? "Listening" :
+                      win.voicePhase === "thinking" ? "Thinking" : "Responding"
+            }
+        }
+    }
+
     // Bottom tab bar
     Rectangle {
         id: tabs
@@ -521,9 +559,9 @@ Window {
         tabLabels: win.tabLabels
         parent: navMode ? intercomSlot : win.contentItem
         pickerParent: win.contentItem
-        pickerBottomMargin: tabs.height
+        pickerBottomMargin: tabs.height + voiceStatus.height
         x: navMode ? 0 : parent.width - width - 10 * Theme.u
-        y: navMode ? 0 : tabs.y - height - 10 * Theme.u
+        y: navMode ? 0 : voiceStatus.y - height - 10 * Theme.u
         width: navMode ? intercomSlot.width : 76 * Theme.u
         height: navMode ? intercomSlot.height : 96 * Theme.u
         z: 60
