@@ -50,6 +50,12 @@ HARBORLINE_RELEASES: Mapping[str, PinnedRelease] = {
         sha256="42aca506a22affb333d331738071d1a6937c92bfd177f716990c37ac4f9ee893",
         size=1953731,
     ),
+    # Exact merged panel exclusions, Assist feedback and LCD palettes.
+    # 0ff218ff0b347da56239833f8e3fc32611a9e565.
+    "v1.7.8-harborline.5": PinnedRelease(
+        sha256="824b3b8578808ac2fa24f84f75d6d23cf90293d61bd515a14509887ad8a50ef0",
+        size=1956768,
+    ),
 }
 
 

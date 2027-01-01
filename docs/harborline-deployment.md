@@ -33,8 +33,14 @@ are separate packages. This fork does not publish or replace the upstream PyPI p
   `42aca506a22affb333d331738071d1a6937c92bfd177f716990c37ac4f9ee893`. Earlier pins remain unchanged.
   The matching fork integration version is `0.5.12+harborline.2`. This includes the room refresh,
   tile sizing, navbar Intercom and relay capability fixes.
+* The sixth catalog entry, `v1.7.8-harborline.5`, is built twice, byte-identically, from merged
+  source `0ff218ff0b347da56239833f8e3fc32611a9e565`. It contains 167 manifest files,
+  size 1,956,768 bytes, and SHA-256
+  `824b3b8578808ac2fa24f84f75d6d23cf90293d61bd515a14509887ad8a50ef0`. Earlier pins remain unchanged.
+  The matching fork integration version is `0.5.12+harborline.3`. It adds per-panel control exclusions,
+  Assist command feedback (wake tone off by default), and native LCD palette tuning.
 * Publish the exact reviewed archive as the matching fork release asset, e.g.
-  `brilliant-ha-kiosk-v1.7.8-harborline.4.tar.gz` on tag `v1.7.8-harborline.4`.
+  `brilliant-ha-kiosk-v1.7.8-harborline.5.tar.gz` on tag `v1.7.8-harborline.5`.
   The tag must identify its corresponding reviewed native source above. Independently download it and verify size,
   SHA-256 and internal manifest against the integration's pinned catalog before installing.
   No release is claimed to be published merely because a pin exists. A missing or mismatched
@@ -45,7 +51,7 @@ are separate packages. This fork does not publish or replace the upstream PyPI p
 ### Publish through GitHub Actions
 
 In the fork's **Actions → Harborline trial release → Run workflow**, select branch **main**
-and the intended reviewed tag (**v1.7.8-harborline.4** is the new default). The default unchecked **Publish** setting only builds and
+and the intended reviewed tag (**v1.7.8-harborline.5** is the new default). The default unchecked **Publish** setting only builds and
 verifies the pinned archive, and saves the three verified assets for review. No tag or release
 is created in this mode. Once the owner approves publication, dispatch again with **Publish**
 checked. The workflow repeats all checks before it creates anything.
