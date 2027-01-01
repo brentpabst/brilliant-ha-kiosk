@@ -12,7 +12,8 @@ name: Harborline trial release
           - v1.7.8-harborline.2
           - v1.7.8-harborline.3
           - v1.7.8-harborline.4
-        default: v1.7.8-harborline.4
+          - v1.7.8-harborline.5
+        default: v1.7.8-harborline.5
         required: true
       publish:
         description: Publish the verified prerelease (unchecked = verify only)
